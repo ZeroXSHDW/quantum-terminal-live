@@ -2,7 +2,7 @@ import AppKit
 import ImageIO
 
 guard CommandLine.arguments.count >= 5 else {
-    fputs("usage: RenderPreview input.png output.jpg width height [time]\n", stderr)
+    fputs("usage: RenderFrame input.png output.jpg width height [time]\n", stderr)
     exit(2)
 }
 let input = CommandLine.arguments[1]

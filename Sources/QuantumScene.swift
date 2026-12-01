@@ -188,6 +188,17 @@ enum QuantumScene {
         }
     }
 
+    // MARK: - Overlay backing scale
+
+    /// Keep the vector geometry near 3.3 megapixels: the scale shrinks on huge
+    /// displays and never exceeds the native backing scale. Pure function so
+    /// the test target can verify bounds without AppKit.
+    static func overlayScale(for size: CGSize, backingScale: CGFloat) -> CGFloat {
+        let points = max(1.0, size.width * size.height)
+        let ideal = sqrt(3_300_000.0 / points)
+        return min(backingScale, max(1.0, ideal))
+    }
+
     // MARK: - Depth void (Matrix backdrop)
 
     /// Faint rays radiating from the vanishing point, like light bleeding down
@@ -1256,7 +1267,9 @@ enum QuantumScene {
 
     // MARK: - Chrono module
 
-    private struct Chrono {
+    /// Clock reading rendered by the chrono HUD. Internal (not private) so the
+    /// test target can verify determinism and field ranges.
+    struct Chrono: Equatable {
         let hourMinute: String
         let seconds: String
         let date: String
@@ -1643,7 +1656,6 @@ enum QuantumScene {
         let size = s * 0.0069
         let kern = size * 0.14
         let chars = Array(String(repeating: tickerPhrase, count: 3))
-        guard chars.count > 0 else { return }
         let window = 64
         let offset = Int(time * 4.0) % chars.count
         let text = String((0..<window).map { chars[(offset + $0) % chars.count] })

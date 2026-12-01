@@ -1,4 +1,4 @@
-.PHONY: build assets preview icon install uninstall validate golden dmg bench live notarize clean
+.PHONY: build assets preview icon install uninstall validate golden dmg bench live notarize test clean
 
 build:
 	./scripts/build.sh

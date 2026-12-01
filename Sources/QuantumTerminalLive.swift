@@ -56,19 +56,15 @@ final class QuantumCanvas: NSView {
             kCGImageSourceThumbnailMaxPixelSize: maxPixelSize,
             kCGImageSourceShouldCacheImmediately: true
         ]
-        guard let source = CGImageSourceCreateWithURL(imageURL as CFURL, sourceOptions as CFDictionary),
-              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, thumbnailOptions as CFDictionary) else {
-            sourceImage = Self.fallbackImage()
-            super.init(frame: .zero)
-            wantsLayer = true
-            layer?.isOpaque = false
-            layer?.masksToBounds = true
-            layer?.backgroundColor = nil
-            setupLayers()
-            startAnimation()
-            return
+        let loaded: CGImage?
+        if let source = CGImageSourceCreateWithURL(imageURL as CFURL, sourceOptions as CFDictionary) {
+            loaded = CGImageSourceCreateThumbnailAtIndex(source, 0, thumbnailOptions as CFDictionary)
+        } else {
+            loaded = nil
         }
-        sourceImage = image
+        // A dark-green solid keeps the wallpaper alive if the bundled master
+        // is missing, so a broken install never hard-crashes.
+        sourceImage = loaded ?? Self.fallbackImage()
         super.init(frame: .zero)
         wantsLayer = true
         layer?.isOpaque = false
@@ -132,7 +128,7 @@ final class QuantumCanvas: NSView {
         let scale = window?.backingScaleFactor
             ?? NSScreen.main?.backingScaleFactor
             ?? 2.0
-        let geometryScale = QuantumCanvas.overlayScale(for: bounds.size, backingScale: scale)
+        let geometryScale = QuantumScene.overlayScale(for: bounds.size, backingScale: scale)
 
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -153,7 +149,8 @@ final class QuantumCanvas: NSView {
     }
 
     /// Keep the vector geometry near 3.3 megapixels. The static master and the
-    /// text layer stay at native backing resolution.
+    /// text layer stay at native backing resolution. Lives in QuantumScene so
+    /// it stays a pure, testable function with no AppKit dependency.
     static func overlayScale(for size: CGSize, backingScale: CGFloat) -> CGFloat {
         let points = max(1.0, size.width * size.height)
         let ideal = sqrt(3_300_000.0 / points)
@@ -215,7 +212,7 @@ final class QuantumCanvas: NSView {
                 }
             }
         }
-        animationTimer.tolerance = 0.001
+        animationTimer.tolerance = frameInterval * 0.1
         timer = animationTimer
         RunLoop.main.add(animationTimer, forMode: .common)
     }

@@ -1,207 +1,223 @@
-// swift-test-runner
-// This file tests the deterministic functions in QuantumScene.
-// Since the project builds as a single executable without modules,
-// the test implementation is included directly alongside the source.
+// Unit tests for the deterministic functions in QuantumScene.
 //
-// Run: swift -I .ModuleCache -L . -lQuantumScene tests/test_main.swift
+// The scene renderer is deliberately pure (seeded hash, fixed synthetic clock),
+// so the test target compiles Sources/QuantumScene.swift alone — no AppKit.
 //
+// Run: make test   (wraps scripts/test.sh)
+//
+// Checks use check(_:_) instead of assert() so failures are reported (and exit
+// non-zero) even in optimized builds, where assert is compiled out.
 
 import Foundation
 import CoreGraphics
 
-// MARK: - Test Constants
-let testEpochs = [
-    0.0,
-    7.5,
-    15.0,
-    22.5,
-    30.0,  // should wrap to 0.0
-]
+var failures = 0
+var checks = 0
 
-// MARK: - rand() Determinism Test
+func check(_ condition: Bool, _ message: String) {
+    checks += 1
+    if !condition {
+        failures += 1
+        print("  FAIL: \(message)")
+    }
+}
+
+func section(_ name: String) {
+    print("Testing \(name)...")
+}
+
+// MARK: - rand() determinism and range
+
 func testRandDeterminism() {
-    print("Testing rand() determinism...")
-    
-    // rand(42) should always return the same value
-    let value1 = QuantumScene.rand(42)
-    let value2 = QuantumScene.rand(42)
-    let value3 = QuantumScene.rand(12345)
-    let value4 = QuantumScene.rand(0)
-    
-    assert(value1 == value2, "rand(42) should be deterministic")
-    assert(value3 == QuantumScene.rand(12345), "rand(12345) should be deterministic across calls")
-    
-    // Verify values are in [0, 1)
-    assert(value1 >= 0.0 && value1 < 1.0, "rand() should return value in [0, 1)")
-    assert(value3 >= 0.0 && value3 < 1.0, "rand() should return value in [0, 1)")
-    assert(value4 >= 0.0 && value4 < 1.0, "rand() should return value in [0, 1)")
-    
-    // Additional: different inputs should generally produce different values
-    let value5 = QuantumScene.rand(1)
-    let value6 = QuantumScene.rand(2)
-    // They could theoretically be equal by extreme coincidence, but unlikely
-    // assert(value5 != value6, "different inputs should ideally produce different rand values")
-    
-    print("  PASSED: rand() is deterministic and returns values in [0, 1)")
+    section("rand() determinism and range")
+
+    for seed in [0, 1, 2, 42, 12345, -7] {
+        let a = QuantumScene.rand(seed)
+        let b = QuantumScene.rand(seed)
+        check(a == b, "rand(\(seed)) should be deterministic (got \(a) vs \(b))")
+        check(a >= 0.0 && a < 1.0, "rand(\(seed)) should be in [0, 1), got \(a)")
+    }
+
+    // Spread sanity: a run of seeds should cover a reasonable fraction of the
+    // unit interval rather than collapsing onto one value.
+    var lo = 1.0, hi = 0.0
+    for i in 0..<256 {
+        let v = QuantumScene.rand(i)
+        lo = min(lo, v)
+        hi = max(hi, v)
+    }
+    check(hi - lo > 0.5, "rand() values over 256 seeds should spread (range \(lo)...\(hi))")
+
+    print("  PASSED")
 }
 
-// MARK: - chrono() Determinism Test
+// MARK: - chrono() UTC determinism
+
+let testEpochs = [0.0, 7.5, 15.0, 22.5, 30.0]
+
 func testChronoDeterminism() {
-    print("Testing chrono() UTC determinism...")
-    
-    // When wallClock is nil (synthetic time), chrono should use UTC
-    // and produce deterministic output based on epoch + time
-    
-    let epochBase = 1_792_471_020  // Unix epoch base used in the code
-    
-    for testTime in testEpochs {
-        let wallClock: Date? = nil  // synthetic time = deterministic
-        let chrono = QuantumScene.chrono(wallClock, time: testTime)
-        
-        // With synthetic time, chrono should always use UTC calendar
-        // The hash should be deterministic and zone should always be "UTC"
-        assert(!chrono.hash.isEmpty, "chrono hash should not be empty for t=\(testTime)")
-        assert(chrono.zone == "UTC", "chrono zone should be 'UTC', got '\(chrono.zone)' for t=\(testTime)")
-        
-        print("  chrono(t=\(testTime)): hash=\(chrono.hash), zone=\(chrono.zone), second=\(chrono.second), hour=\(chrono.hour), minute=\(chrono.minute)")
+    section("chrono() UTC determinism")
+
+    for t in testEpochs {
+        let chrono = QuantumScene.chrono(nil, time: t)  // synthetic time
+        check(!chrono.hash.isEmpty, "hash should not be empty for t=\(t)")
+        check(chrono.zone == "UTC", "zone should be UTC for t=\(t), got '\(chrono.zone)'")
+
+        let again = QuantumScene.chrono(nil, time: t)
+        check(chrono == again, "chrono(t=\(t)) should be deterministic")
     }
-    
-    print("  PASSED: chrono() uses UTC for determinism, zone is always 'UTC'")
+
+    // Fixed wall clock must yield the identical reading as synthetic time at
+    // the same instant (chrono always renders in UTC).
+    let date = Date(timeIntervalSince1970: 1_792_471_020 + 7.5)
+    let fromClock = QuantumScene.chrono(date, time: 0)
+    let fromSynthetic = QuantumScene.chrono(nil, time: 7.5)
+    check(fromClock == fromSynthetic,
+          "fixed wallClock should match synthetic time at the same instant")
+
+    print("  PASSED")
 }
 
-// MARK: - chrono() Edge Cases Test
+// MARK: - chrono() field ranges across loop boundaries
+
 func testChronoEdgeCases() {
-    print("Testing chrono() edge cases...")
-    
-    // Test various times including loop boundary
-    let testTimes: [Double] = [0.0, 1.0, 14.999, 15.0, 15.001, 29.999, 30.0, 45.0]
-    
-    for testTime in testTimes {
-        let wallClock: Date? = nil  // synthetic time = deterministic
-        let chrono = QuantumScene.chrono(wallClock, time: testTime)
-        
-        // Verify valid output
-        assert(!chrono.hash.isEmpty, "chrono hash should not be empty for t=\(testTime)")
-        assert(chrono.zone == "UTC", "chrono zone should be 'UTC' for t=\(testTime), got '\(chrono.zone)'")
-        assert(chrono.second >= 0, "second should be >= 0 for t=\(testTime), got \(chrono.second)")
-        assert(chrono.minute >= 0, "minute should be >= 0 for t=\(testTime), got \(chrono.minute)")
-        assert(chrono.hour >= 0, "hour should be >= 0 for t=\(testTime), got \(chrono.hour)")
-        assert(chrono.secondsOfDay >= 0, "secondsOfDay should be >= 0 for t=\(testTime), got \(chrono.secondsOfDay)")
-        assert(chrono.fraction >= 0.0 && chrono.fraction < 1.0, "fraction should be in [0, 1) for t=\(testTime), got \(chrono.fraction)")
-        
-        print("  chrono(t=\(testTime)): hash=\(chrono.hash), zone=\(chrono.zone), second=\(chrono.second), minute=\(chrono.minute), hour=\(chrono.hour), secondsOfDay=\(chrono.secondsOfDay), fraction=\(chrono.fraction)")
-    }
-    
-    print("  PASSED: chrono() edge cases")
-}
+    section("chrono() edge cases across loop boundaries")
 
-// MARK: - overlayScale() Logic Test
-func testOverlayScaleLogic() {
-    print("Testing overlayScale() logic...")
-    
-    // The overlay scale should keep geometry near 3.3 megapixels
-    // while respecting the backing scale factor
-    
-    let testCases: [(size: CGSize, backingScale: CGFloat)] = [
-        // Small screen, high scale
-        CGSize(width: 100, height: 100), 2.0,
-        // Large screen, low scale
-        CGSize(width: 2000, height: 2000), 1.0,
-        // Retina display
-        CGSize(width: 1440, height: 900), 2.0,
-        // Very large screen, low scale
-        CGSize(width: 4000, height: 3000), 1.0,
-        // Small screen, low scale
-        CGSize(width: 50, height: 50), 3.0,
+    let testTimes: [Double] = [
+        0.0, 0.001, 14.998, 15.0, 15.001, 29.998, 29.999,
+        30.0, 30.001, 44.999, 45.0, 45.001, 90.0, 90.001
     ]
-    
-    for (size, backingScale) in testCases {
-        let scale = QuantumCanvas.overlayScale(for: size, backingScale: backingScale)
-        // scale should be >= 1 and <= backingScale
-        assert(scale >= 1.0, "overlayScale should be >= 1.0, got \(scale) for size=\(size.width)x\(size.height))")
-        assert(scale <= backingScale, "overlayScale should be <= backingScale, got \(scale) for size=\(size.width)x\(size.height))")
-        print("  size=\(size.width)x\(size.height), backingScale=\(backingScale) -> scale=\(scale)")
+
+    for t in testTimes {
+        let chrono = QuantumScene.chrono(nil, time: t)
+        check(!chrono.hash.isEmpty, "hash should not be empty for t=\(t)")
+        check(chrono.zone == "UTC", "zone should be UTC for t=\(t), got '\(chrono.zone)'")
+        check(chrono.second >= 0 && chrono.second < 60,
+              "second out of range for t=\(t): \(chrono.second)")
+        check(chrono.minute >= 0 && chrono.minute < 60,
+              "minute out of range for t=\(t): \(chrono.minute)")
+        check(chrono.hour >= 0 && chrono.hour < 24,
+              "hour out of range for t=\(t): \(chrono.hour)")
+        check(chrono.secondsOfDay >= 0 && chrono.secondsOfDay < 86_400,
+              "secondsOfDay out of range for t=\(t): \(chrono.secondsOfDay)")
+        check(chrono.fraction >= 0.0 && chrono.fraction < 1.0,
+              "fraction should be in [0, 1) for t=\(t), got \(chrono.fraction)")
+        check(chrono.colonAlpha == 1.0 || chrono.colonAlpha == 0.18,
+              "colonAlpha should be 1.0 or 0.18 for t=\(t), got \(chrono.colonAlpha)")
     }
-    
-    print("  PASSED: overlayScale() respects bounds and backing scale")
+
+    // The loop must wrap exactly: t and t + loopDuration render the same clock
+    // reading for synthetic time.
+    let atZero = QuantumScene.chrono(nil, time: 0)
+    let atLoop = QuantumScene.chrono(nil, time: QuantumScene.loopDuration)
+    check(atZero == atLoop, "chrono should be periodic over loopDuration")
+
+    print("  PASSED")
 }
 
-// MARK: - textWidth() Logic Test
+// MARK: - overlayScale() bounds
+
+func testOverlayScaleLogic() {
+    section("overlayScale() bounds")
+
+    let testCases: [(size: CGSize, backingScale: CGFloat)] = [
+        (CGSize(width: 100, height: 100), 2.0),
+        (CGSize(width: 2000, height: 2000), 1.0),
+        (CGSize(width: 1440, height: 900), 2.0),
+        (CGSize(width: 4000, height: 3000), 1.0),
+        (CGSize(width: 50, height: 50), 3.0),
+        (CGSize(width: 5120, height: 2880), 2.0)
+    ]
+
+    for (size, backingScale) in testCases {
+        let scale = QuantumScene.overlayScale(for: size, backingScale: backingScale)
+        check(scale >= 1.0,
+              "overlayScale should be >= 1.0, got \(scale) for \(size.width)x\(size.height)")
+        check(scale <= backingScale,
+              "overlayScale should be <= backingScale, got \(scale) for \(size.width)x\(size.height)")
+
+        // The cap this function exists for: geometry backing store should stay
+        // near the 3.3 MP budget.
+        let megapixels = Double(size.width * size.height) * pow(Double(scale), 2) / 1_000_000
+        check(megapixels <= 3.4,
+              "overlay backing store too large: \(megapixels) MP for \(size.width)x\(size.height)@\(scale)x")
+    }
+
+    print("  PASSED")
+}
+
+// MARK: - textWidth() behaviour
+
 func testTextWidthLogic() {
-    print("Testing textWidth() logic...")
-    
-    // textWidth should return positive values for non-empty strings
+    section("textWidth() behaviour")
+
     let width1 = QuantumScene.textWidth("Hello", size: 12, kern: 0)
     let width2 = QuantumScene.textWidth("", size: 12, kern: 0)
     let width3 = QuantumScene.textWidth("X", size: 12, kern: 0)
-    
-    assert(width1 >= 0, "textWidth should be non-negative, got \(width1)")
-    assert(width2 >= 0, "textWidth for empty string should be non-negative, got \(width2)")
-    assert(width3 >= 0, "textWidth should be non-negative, got \(width3)")
-    assert(width1 > 0, "textWidth for 'Hello' should be positive, got \(width1)")
-    assert(width3 > 0, "textWidth for 'X' should be positive, got \(width3)")
-    
-    print("  PASSED: textWidth() returns valid values")
+
+    check(width1 > 0, "textWidth('Hello') should be positive, got \(width1)")
+    check(width2 == 0, "textWidth('') should be zero, got \(width2)")
+    check(width3 > 0, "textWidth('X') should be positive, got \(width3)")
+
+    // Wider glyph runs must be at least as wide as shorter ones (monospace font).
+    let wide = QuantumScene.textWidth("XXXXXXXXXX", size: 12, kern: 0)
+    check(wide >= width3 * 10 * 0.9,
+          "textWidth should scale with length: 'X'=\(width3), 10x'X'=\(wide)")
+
+    // Deterministic across calls (cache round-trip).
+    check(QuantumScene.textWidth("Hello", size: 12, kern: 0) == width1,
+          "textWidth should be stable across calls")
+
+    print("  PASSED")
 }
 
-// MARK: - chrono() Comprehensive Edge Cases Test
-func testChronoComprehensive() {
-    print("Testing chrono() comprehensive edge cases...")
-    
-    // Test times at exact loop boundaries and near boundaries
-    let testTimes: [Double] = [
-        0.0,       // start of loop
-        0.001,     // just past start
-        14.998,    // just before loop wrap
-        14.999,    // very close to wrap
-        15.0,      // exact loop wrap point
-        15.001,    // just past loop wrap
-        29.998,    // just before second wrap
-        29.999,    // very close to second wrap
-        30.0,      // exact second wrap (should equal t=0.0)
-        30.001,    // just past second wrap
-        44.999,    // near end of loop
-        45.0,      // at 45s mark
-        45.001,    // past 45s
-        90.0,      // at 90s (3 loops)
-        90.001,    // past 3 loops
-    ]
-    
-    for testTime in testTimes {
-        let wallClock: Date? = nil  // synthetic time = deterministic
-        let chrono = QuantumScene.chrono(wallClock, time: testTime)
-        
-        // Verify valid output
-        assert(!chrono.hash.isEmpty, "chrono hash should not be empty for t=\(testTime)")
-        assert(chrono.zone == "UTC", "chrono zone should be 'UTC' for t=\(testTime), got '\(chrono.zone)'")
-        assert(chrono.second >= 0, "second should be >= 0 for t=\(testTime), got \(chrono.second)")
-        assert(chrono.minute >= 0, "minute should be >= 0 for t=\(testTime), got \(chrono.minute)")
-        assert(chrono.hour >= 0, "hour should be >= 0 for t=\(testTime), got \(chrono.hour)")
-        assert(chrono.secondsOfDay >= 0, "secondsOfDay should be >= 0 for t=\(testTime), got \(chrono.secondsOfDay)")
-        assert(chrono.fraction >= 0.0 && chrono.fraction < 1.0, "fraction should be in [0, 1) for t=\(testTime), got \(chrono.fraction)")
-        
-        // Verify determinism: running again should produce same result
-        let chrono2 = QuantumScene.chrono(wallClock, time: testTime)
-        assert(chrono == chrono2, "chrono should be deterministic for t=\(testTime)")
-        
-        print("  chrono(t=\(testTime)): hash=\(chrono.hash), zone=\(chrono.zone), second=\(chrono.second), minute=\(chrono.minute), hour=\(chrono.hour), secondsOfDay=\(chrono.secondsOfDay), fraction=\(chrono.fraction)")
+// MARK: - Renderer smoke test (both overlay phases)
+
+func testRenderSmoke() {
+    section("render() smoke test")
+
+    let size = CGSize(width: 480, height: 300)
+    guard let ctx = CGContext(data: nil, width: Int(size.width), height: Int(size.height),
+                              bitsPerComponent: 8, bytesPerRow: 0,
+                              space: CGColorSpaceCreateDeviceRGB(),
+                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
+        failures += 1
+        print("  FAIL: could not create bitmap context")
+        return
     }
-    
-    print("  PASSED: chrono() comprehensive edge cases")
+
+    // A full render at the alert window must not crash and must leave the
+    // context in a reusable state.
+    for t in [0.0, 8.0, 15.3, 30.0] {
+        ctx.clear(CGRect(origin: .zero, size: size))
+        QuantumScene.render(ctx, size: size, time: t)
+        QuantumScene.renderOverlayGeometry(ctx, size: size, time: t)
+        QuantumScene.renderOverlayText(ctx, size: size, time: t)
+        guard ctx.makeImage() != nil else {
+            failures += 1
+            print("  FAIL: makeImage() returned nil at t=\(t)")
+            return
+        }
+    }
+
+    print("  PASSED")
 }
 
 // MARK: - Main test runner
-func main() {
-    print("=== QuantumScene Unit Tests ===\n")
-    
-    testRandDeterminism()
-    testChronoDeterminism()
-    testChronoEdgeCases()
-    testChronoComprehensive()
-    testOverlayScaleLogic()
-    testTextWidthLogic()
-    
-    print("\n=== All tests passed! ===")
-}
 
-main()
+print("=== QuantumScene Unit Tests ===\n")
+
+testRandDeterminism()
+testChronoDeterminism()
+testChronoEdgeCases()
+testOverlayScaleLogic()
+testTextWidthLogic()
+testRenderSmoke()
+
+print("\n=== \(checks - failures)/\(checks) checks passed ===")
+
+if failures > 0 {
+    print("tests FAILED (\(failures) failure(s))")
+    exit(1)
+}
+print("All tests passed!")
