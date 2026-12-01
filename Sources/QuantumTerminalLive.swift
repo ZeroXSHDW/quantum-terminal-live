@@ -7,7 +7,7 @@ import CoreGraphics
 
 /// Seconds since the last keyboard/mouse/tablet event across the combined
 /// session. Used for idle dimming and the activity-reactive rain.
-private let anyInputEvent = CGEventType(rawValue: UInt32.max)!
+private let anyInputEvent: CGEventType = CGEventType(rawValue: UInt32.max)!
 private func idleSeconds() -> Double {
     CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: anyInputEvent)
 }
@@ -289,10 +289,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let path = Bundle.main.path(forResource: "quantum-terminal-live-wallpaper-8k",
                                        ofType: "png") {
             imageURL = URL(fileURLWithPath: path)
-        } else {
-            // Missing master: the canvas falls back to a solid colour instead
-            // of crashing, so a broken install still shows a live desktop.
-            imageURL = URL(fileURLWithPath: "/nonexistent-wallpaper.png")
         }
         installWindows()
         applyThrottle()

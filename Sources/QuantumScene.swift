@@ -1112,7 +1112,6 @@ enum QuantumScene {
     private static func drawOrbitalTraffic(_ ctx: CGContext, size: CGSize, center: CGPoint,
                                            irisR: CGFloat, time: Double) {
         let s = min(size.width, size.height)
-        let h = size.height
         let phase = time / loopDuration
 
         for i in 0..<5 {
@@ -1141,7 +1140,6 @@ enum QuantumScene {
             ctx.setFillColor(a(color, 0.18))
             ctx.fillEllipse(in: CGRect(x: p.x - dot * 3, y: p.y - dot * 3,
                                        width: dot * 6, height: dot * 6))
-            _ = h
         }
     }
 
@@ -1291,8 +1289,13 @@ enum QuantumScene {
         let fraction = date.timeIntervalSince1970.truncatingRemainder(dividingBy: 1)
         let offset = calendar.timeZone.secondsFromGMT(for: date)
         let absOffset = abs(offset)
-        let zone = String(format: "UTC%@%02d:%02d", offset < 0 ? "-" : "+",
+        let zone: String
+        if offset == 0 {
+            zone = "UTC"
+        } else {
+            zone = String(format: "UTC%@%02d:%02d", offset < 0 ? "-" : "+",
                           absOffset / 3600, (absOffset % 3600) / 60)
+        }
         let weekday = weekdayNames[max(0, min(6, (parts.weekday ?? 1) - 1))]
         let second = parts.second ?? 0
         let hour = parts.hour ?? 0
@@ -2213,6 +2216,7 @@ enum QuantumScene {
 
     private static var lineCache: [GlyphKey: (CTLine, CGFloat)] = [:]
     private static var widthCache: [WidthKey: CGFloat] = [:]
+    private static var fontCache: [CGFloat: CTFont] = [:]
 
     private static func cacheable(_ text: String) -> Bool {
         if text.count > 32 { return false }
@@ -2231,7 +2235,13 @@ enum QuantumScene {
         let key = GlyphKey(text: text, size: size, kern: kern, r: r, g: g, b: b, a: a)
         if let hit = lineCache[key] { return hit }
 
-        let font = CTFontCreateWithName("Menlo" as CFString, size, nil)
+        let font: CTFont
+        if let cached = fontCache[size] {
+            font = cached
+        } else {
+            font = CTFontCreateWithName("Menlo" as CFString, size, nil)
+            fontCache[size] = font
+        }
         let attrs: [NSAttributedString.Key: Any] = [
             NSAttributedString.Key(kCTFontAttributeName as String): font,
             NSAttributedString.Key(kCTForegroundColorAttributeName as String): color,
@@ -2284,7 +2294,14 @@ enum QuantumScene {
     private static func textWidth(_ text: String, size: CGFloat, kern: CGFloat) -> CGFloat {
         let key = WidthKey(text: text, size: size, kern: kern)
         if let hit = widthCache[key] { return hit }
-        let font = CTFontCreateWithName("Menlo" as CFString, size, nil)
+        
+        let font: CTFont
+        if let cached = fontCache[size] {
+            font = cached
+        } else {
+            font = CTFontCreateWithName("Menlo" as CFString, size, nil)
+            fontCache[size] = font
+        }
         let attrs: [NSAttributedString.Key: Any] = [
             NSAttributedString.Key(kCTFontAttributeName as String): font,
             NSAttributedString.Key(kCTKernAttributeName as String): kern
