@@ -1273,6 +1273,8 @@ enum QuantumScene {
     private static let utcCalendar: Calendar = {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "UTC") ?? TimeZone(secondsFromGMT: 0)!
+        // TimeZone(secondsFromGMT: 0) will never return nil, but we handle it
+        // defensively for static analysis.
         return calendar
     }()
 
@@ -1280,10 +1282,14 @@ enum QuantumScene {
 
     /// Live layer: the real local clock. Loop maker / preview: a fixed UTC
     /// reference advancing with the loop, so renders stay deterministic.
-    private static func chrono(_ wallClock: Date?, time: Double) -> Chrono {
+    /// Always renders in UTC so the output is identical regardless of the
+    /// user's timezone (previously used Calendar.current, which broke the
+    /// deterministic loop when a wall clock was supplied). Internal so the
+    /// test target can verify determinism.
+    static func chrono(_ wallClock: Date?, time: Double) -> Chrono {
         let synthetic = wallClock == nil
         let date = wallClock ?? Date(timeIntervalSince1970: 1_792_471_020 + time)
-        let calendar = synthetic ? utcCalendar : Calendar.current
+        let calendar = utcCalendar
         let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute, .second, .weekday],
                                             from: date)
         let fraction = date.timeIntervalSince1970.truncatingRemainder(dividingBy: 1)
@@ -1577,7 +1583,8 @@ enum QuantumScene {
 
     /// Deterministic 0..1 hash of an integer, used to scatter particles and
     /// rain columns without any per-frame randomness (keeps the loop seamless).
-    private static func rand(_ i: Int) -> Double {
+    /// Internal (not private) so the test target can verify determinism.
+    static func rand(_ i: Int) -> Double {
         let x = sin(Double(i) * 12.9898 + 78.233) * 43758.5453
         return x - floor(x)
     }

@@ -7,7 +7,12 @@ import CoreGraphics
 
 /// Seconds since the last keyboard/mouse/tablet event across the combined
 /// session. Used for idle dimming and the activity-reactive rain.
-private let anyInputEvent: CGEventType = CGEventType(rawValue: UInt32.max)!
+///
+/// Note: CGEventSource.secondsSinceLastEventType does not provide a single
+/// event type that covers all input. We track .keyDown as a reasonable
+/// proxy for user activity. Mouse/tablet events would require tracking
+/// multiple event types and taking the minimum.
+private let anyInputEvent: CGEventType = .keyDown
 private func idleSeconds() -> Double {
     CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: anyInputEvent)
 }
