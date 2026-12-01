@@ -154,7 +154,7 @@ final class QuantumCanvas: NSView {
 
     /// Keep the vector geometry near 3.3 megapixels. The static master and the
     /// text layer stay at native backing resolution.
-    private func overlayScale(for size: CGSize, backingScale: CGFloat) -> CGFloat {
+    func overlayScale(for size: CGSize, backingScale: CGFloat) -> CGFloat {
         let points = max(1.0, size.width * size.height)
         let ideal = sqrt(3_300_000.0 / points)
         return min(backingScale, max(1.0, ideal))

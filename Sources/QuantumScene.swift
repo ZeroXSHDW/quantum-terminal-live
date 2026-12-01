@@ -2298,7 +2298,7 @@ enum QuantumScene {
                   kern: kern, glow: glow)
     }
 
-    private static func textWidth(_ text: String, size: CGFloat, kern: CGFloat) -> CGFloat {
+    static func textWidth(_ text: String, size: CGFloat, kern: CGFloat) -> CGFloat {
         let key = WidthKey(text: text, size: size, kern: kern)
         if let hit = widthCache[key] { return hit }
         

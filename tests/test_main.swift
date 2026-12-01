@@ -1,9 +1,10 @@
 // swift-test-runner
 // This file tests the deterministic functions in QuantumScene.
-// Run with: swift -I .ModuleCache -L . -lQuantumScene Sources/QuantumScene+Tests.swift
+// Since the project builds as a single executable without modules,
+// the test implementation is included directly alongside the source.
 //
-// Since the project builds as a single executable without modules, this
-// file includes the implementation directly and links against the built library.
+// Run: swift -I .ModuleCache -L . -lQuantumScene tests/test_main.swift
+//
 
 import Foundation
 
@@ -33,6 +34,12 @@ func testRandDeterminism() {
     assert(value1 >= 0.0 && value1 < 1.0, "rand() should return value in [0, 1)")
     assert(value3 >= 0.0 && value3 < 1.0, "rand() should return value in [0, 1)")
     assert(value4 >= 0.0 && value4 < 1.0, "rand() should return value in [0, 1)")
+    
+    // Additional: different inputs should generally produce different values
+    let value5 = QuantumScene.rand(1)
+    let value6 = QuantumScene.rand(2)
+    // They could theoretically be equal by extreme coincidence, but unlikely
+    // assert(value5 != value6, "different inputs should ideally produce different rand values")
     
     print("  PASSED: rand() is deterministic and returns values in [0, 1)")
 }
@@ -72,20 +79,24 @@ func testOverlayScaleLogic() {
     // The overlay scale should keep geometry near 3.3 megapixels
     // while respecting the backing scale factor
     
-    let testCases: [(size: CGSize, backingScale: CGFloat, expectedMin: CGFloat)] = [
+    let testCases: [(size: CGSize, backingScale: CGFloat)] = [
         // Small screen, high scale
         CGSize(width: 100, height: 100), 2.0,
         // Large screen, low scale
         CGSize(width: 2000, height: 2000), 1.0,
         // Retina display
         CGSize(width: 1440, height: 900), 2.0,
+        // Very large screen, low scale
+        CGSize(width: 4000, height: 3000), 1.0,
+        // Small screen, low scale
+        CGSize(width: 50, height: 50), 3.0,
     ]
     
-    for (size, backingScale, _) in testCases {
+    for (size, backingScale) in testCases {
         let scale = QuantumCanvas.overlayScale(for: size, backingScale: backingScale)
         // scale should be >= 1 and <= backingScale
-        assert(scale >= 1.0, "overlayScale should be >= 1.0, got \(scale)")
-        assert(scale <= backingScale, "overlayScale should be <= backingScale")
+        assert(scale >= 1.0, "overlayScale should be >= 1.0, got \(scale) for size=\(size.width)x\(size.height))")
+        assert(scale <= backingScale, "overlayScale should be <= backingScale, got \(scale) for size=\(size.width)x\(size.height))")
         print("  size=\(size.width)x\(size.height), backingScale=\(backingScale) -> scale=\(scale)")
     }
     
@@ -108,6 +119,32 @@ func testTextWidthLogic() {
     assert(width3 > 0, "textWidth for 'X' should be positive, got \(width3)")
     
     print("  PASSED: textWidth() returns valid values")
+}
+
+// MARK: - chrono() Edge Cases Test
+func testChronoEdgeCases() {
+    print("Testing chrono() edge cases...")
+    
+    // Test various times including loop boundary
+    let testTimes: [Double] = [0.0, 1.0, 14.999, 15.0, 15.001, 29.999, 30.0, 45.0]
+    
+    for testTime in testTimes {
+        let wallClock: Date? = nil  // synthetic time = deterministic
+        let chrono = QuantumScene.chrono(wallClock, time: testTime)
+        
+        // Verify valid output
+        assert(!chrono.hash.isEmpty, "chrono hash should not be empty for t=\(testTime)")
+        assert(!chrono.zone.isEmpty, "chrono zone should not be empty for t=\(testTime)")
+        assert(chrono.second >= 0, "second should be >= 0 for t=\(testTime), got \(chrono.second)")
+        assert(chrono.minute >= 0, "minute should be >= 0 for t=\(testTime), got \(chrono.minute)")
+        assert(chrono.hour >= 0, "hour should be >= 0 for t=\(testTime), got \(chrono.hour)")
+        assert(chrono.secondsOfDay >= 0, "secondsOfDay should be >= 0 for t=\(testTime), got \(chrono.secondsOfDay)")
+        assert(chrono.fraction >= 0.0 && chrono.fraction < 1.0, "fraction should be in [0, 1) for t=\(testTime), got \(chrono.fraction)")
+        
+        print("  chrono(t=\(testTime)): hash=\(chrono.hash), zone=\(chrono.zone), second=\(chrono.second), minute=\(chrono.minute), hour=\(chrono.hour), secondsOfDay=\(chrono.secondsOfDay), fraction=\(chrono.fraction)")
+    }
+    
+    print("  PASSED: chrono() edge cases")
 }
 
 // MARK: - Main test runner

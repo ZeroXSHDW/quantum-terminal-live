@@ -92,7 +92,7 @@ for index in 0..<frameCount {
         bitsPerComponent: 8,
         bytesPerRow: CVPixelBufferGetBytesPerRow(pixelBuffer),
         space: colorSpace,
-        bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
+        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
     )!
     let time = Double(index) / Double(fps)
     QuantumScene.render(context, size: canvasSize, time: time, base: sourceCG)
