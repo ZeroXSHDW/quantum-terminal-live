@@ -71,7 +71,7 @@ enum QuantumScene {
         // The live app composites the static master in its own layer so the
         // wall server can move it without redrawing it. The movie and preview
         // renderers still pass the master here and get a complete frame.
-        if let base {
+        if let base = base {
             ctx.setBlendMode(.normal)
             ctx.setFillColor(C.black)
             ctx.fill(CGRect(origin: .zero, size: size))
@@ -1287,7 +1287,6 @@ enum QuantumScene {
     /// deterministic loop when a wall clock was supplied). Internal so the
     /// test target can verify determinism.
     static func chrono(_ wallClock: Date?, time: Double) -> Chrono {
-        let synthetic = wallClock == nil
         let date = wallClock ?? Date(timeIntervalSince1970: 1_792_471_020 + time)
         let calendar = utcCalendar
         let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute, .second, .weekday],

@@ -7,6 +7,7 @@
 //
 
 import Foundation
+import CoreGraphics
 
 // MARK: - Test Constants
 let testEpochs = [
@@ -153,6 +154,7 @@ func main() {
     
     testRandDeterminism()
     testChronoDeterminism()
+    testChronoEdgeCases()
     testOverlayScaleLogic()
     testTextWidthLogic()
     
