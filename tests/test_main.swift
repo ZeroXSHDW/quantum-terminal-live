@@ -59,18 +59,40 @@ func testChronoDeterminism() {
         let chrono = QuantumScene.chrono(wallClock, time: testTime)
         
         // With synthetic time, chrono should always use UTC calendar
-        // The hash should be deterministic
-        assert(!chrono.hash.isEmpty, "chrono hash should not be empty")
-        assert(!chrono.zone.isEmpty, "chrono zone should not be empty")
+        // The hash should be deterministic and zone should always be "UTC"
+        assert(!chrono.hash.isEmpty, "chrono hash should not be empty for t=\(testTime)")
+        assert(chrono.zone == "UTC", "chrono zone should be 'UTC', got '\(chrono.zone)' for t=\(testTime)")
         
         print("  chrono(t=\(testTime)): hash=\(chrono.hash), zone=\(chrono.zone), second=\(chrono.second), hour=\(chrono.hour), minute=\(chrono.minute)")
     }
     
-    // After our fix, chrono always uses UTC regardless of wallClock parameter
-    // This means the zone should always be "UTC"
-    // Note: the old code used Calendar.current when wallClock was provided,
-    // which made output timezone-dependent. The fix ensures UTC-only output.
-    print("  PASSED: chrono() uses UTC for determinism")
+    print("  PASSED: chrono() uses UTC for determinism, zone is always 'UTC'")
+}
+
+// MARK: - chrono() Edge Cases Test
+func testChronoEdgeCases() {
+    print("Testing chrono() edge cases...")
+    
+    // Test various times including loop boundary
+    let testTimes: [Double] = [0.0, 1.0, 14.999, 15.0, 15.001, 29.999, 30.0, 45.0]
+    
+    for testTime in testTimes {
+        let wallClock: Date? = nil  // synthetic time = deterministic
+        let chrono = QuantumScene.chrono(wallClock, time: testTime)
+        
+        // Verify valid output
+        assert(!chrono.hash.isEmpty, "chrono hash should not be empty for t=\(testTime)")
+        assert(chrono.zone == "UTC", "chrono zone should be 'UTC' for t=\(testTime), got '\(chrono.zone)'")
+        assert(chrono.second >= 0, "second should be >= 0 for t=\(testTime), got \(chrono.second)")
+        assert(chrono.minute >= 0, "minute should be >= 0 for t=\(testTime), got \(chrono.minute)")
+        assert(chrono.hour >= 0, "hour should be >= 0 for t=\(testTime), got \(chrono.hour)")
+        assert(chrono.secondsOfDay >= 0, "secondsOfDay should be >= 0 for t=\(testTime), got \(chrono.secondsOfDay)")
+        assert(chrono.fraction >= 0.0 && chrono.fraction < 1.0, "fraction should be in [0, 1) for t=\(testTime), got \(chrono.fraction)")
+        
+        print("  chrono(t=\(testTime)): hash=\(chrono.hash), zone=\(chrono.zone), second=\(chrono.second), minute=\(chrono.minute), hour=\(chrono.hour), secondsOfDay=\(chrono.secondsOfDay), fraction=\(chrono.fraction)")
+    }
+    
+    print("  PASSED: chrono() edge cases")
 }
 
 // MARK: - overlayScale() Logic Test
@@ -122,12 +144,28 @@ func testTextWidthLogic() {
     print("  PASSED: textWidth() returns valid values")
 }
 
-// MARK: - chrono() Edge Cases Test
-func testChronoEdgeCases() {
-    print("Testing chrono() edge cases...")
+// MARK: - chrono() Comprehensive Edge Cases Test
+func testChronoComprehensive() {
+    print("Testing chrono() comprehensive edge cases...")
     
-    // Test various times including loop boundary
-    let testTimes: [Double] = [0.0, 1.0, 14.999, 15.0, 15.001, 29.999, 30.0, 45.0]
+    // Test times at exact loop boundaries and near boundaries
+    let testTimes: [Double] = [
+        0.0,       // start of loop
+        0.001,     // just past start
+        14.998,    // just before loop wrap
+        14.999,    // very close to wrap
+        15.0,      // exact loop wrap point
+        15.001,    // just past loop wrap
+        29.998,    // just before second wrap
+        29.999,    // very close to second wrap
+        30.0,      // exact second wrap (should equal t=0.0)
+        30.001,    // just past second wrap
+        44.999,    // near end of loop
+        45.0,      // at 45s mark
+        45.001,    // past 45s
+        90.0,      // at 90s (3 loops)
+        90.001,    // past 3 loops
+    ]
     
     for testTime in testTimes {
         let wallClock: Date? = nil  // synthetic time = deterministic
@@ -135,17 +173,21 @@ func testChronoEdgeCases() {
         
         // Verify valid output
         assert(!chrono.hash.isEmpty, "chrono hash should not be empty for t=\(testTime)")
-        assert(!chrono.zone.isEmpty, "chrono zone should not be empty for t=\(testTime)")
+        assert(chrono.zone == "UTC", "chrono zone should be 'UTC' for t=\(testTime), got '\(chrono.zone)'")
         assert(chrono.second >= 0, "second should be >= 0 for t=\(testTime), got \(chrono.second)")
         assert(chrono.minute >= 0, "minute should be >= 0 for t=\(testTime), got \(chrono.minute)")
         assert(chrono.hour >= 0, "hour should be >= 0 for t=\(testTime), got \(chrono.hour)")
         assert(chrono.secondsOfDay >= 0, "secondsOfDay should be >= 0 for t=\(testTime), got \(chrono.secondsOfDay)")
         assert(chrono.fraction >= 0.0 && chrono.fraction < 1.0, "fraction should be in [0, 1) for t=\(testTime), got \(chrono.fraction)")
         
+        // Verify determinism: running again should produce same result
+        let chrono2 = QuantumScene.chrono(wallClock, time: testTime)
+        assert(chrono == chrono2, "chrono should be deterministic for t=\(testTime)")
+        
         print("  chrono(t=\(testTime)): hash=\(chrono.hash), zone=\(chrono.zone), second=\(chrono.second), minute=\(chrono.minute), hour=\(chrono.hour), secondsOfDay=\(chrono.secondsOfDay), fraction=\(chrono.fraction)")
     }
     
-    print("  PASSED: chrono() edge cases")
+    print("  PASSED: chrono() comprehensive edge cases")
 }
 
 // MARK: - Main test runner
@@ -155,6 +197,7 @@ func main() {
     testRandDeterminism()
     testChronoDeterminism()
     testChronoEdgeCases()
+    testChronoComprehensive()
     testOverlayScaleLogic()
     testTextWidthLogic()
     
