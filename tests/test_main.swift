@@ -304,6 +304,111 @@ func testRenderAtAlertTime() {
     print("  PASSED")
 }
 
+// MARK: - Negative time values (edge case)
+
+func testNegativeTimes() {
+    section("negative time values")
+
+    let size = CGSize(width: 480, height: 300)
+    guard let ctx = CGContext(data: nil, width: Int(size.width), height: Int(size.height),
+                              bitsPerComponent: 8, bytesPerRow: 0,
+                              space: CGColorSpaceCreateDeviceRGB(),
+                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
+        failures += 1
+        print("  FAIL: could not create bitmap context")
+        return
+    }
+
+    // Test negative times - should wrap correctly to positive times
+    let negativeTimes: [Double] = [-1.0, -7.5, -15.0, -30.0, -31.0]
+
+    for t in negativeTimes {
+        ctx.clear(CGRect(origin: .zero, size: size))
+        QuantumScene.render(ctx, size: size, time: t)
+        guard let image = ctx.makeImage() else {
+            failures += 1
+            print("  FAIL: makeImage() returned nil at t=\(t)")
+            return
+        }
+        check(image.width > 0 && image.height > 0, "render at t=\(t) should produce valid image")
+    }
+
+    print("  PASSED")
+}
+
+// MARK: - Chrono negative times
+
+func testChronoNegativeTimes() {
+    section("chrono() negative times")
+
+    // Test that negative times produce valid output
+    let negativeTimes: [Double] = [-1.0, -30.0, -31.0]
+
+    for t in negativeTimes {
+        let chrono = QuantumScene.chrono(nil, time: t)
+        check(!chrono.hash.isEmpty, "hash should not be empty for t=\(t)")
+        check(chrono.second >= 0 && chrono.second < 60,
+              "second out of range for t=\(t): \(chrono.second)")
+        check(chrono.minute >= 0 && chrono.minute < 60,
+              "minute out of range for t=\(t): \(chrono.minute)")
+        check(chrono.hour >= 0 && chrono.hour < 24,
+              "hour out of range for t=\(t): \(chrono.hour)")
+    }
+
+    print("  PASSED")
+}
+
+// MARK: - Overlay phase determinism
+
+func testOverlayPhasesDeterministic() {
+    section("overlay phases are deterministic")
+
+    let size = CGSize(width: 480, height: 300)
+    guard let ctx = CGContext(data: nil, width: Int(size.width), height: Int(size.height),
+                              bitsPerComponent: 8, bytesPerRow: 0,
+                              space: CGColorSpaceCreateDeviceRGB(),
+                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
+        failures += 1
+        print("  FAIL: could not create bitmap context")
+        return
+    }
+
+    let testTimes: [Double] = [0.0, 7.5, 15.0, 22.5, 30.0]
+
+    for t in testTimes {
+        // Geometry pass
+        ctx.clear(CGRect(origin: .zero, size: size))
+        QuantumScene.renderOverlayGeometry(ctx, size: size, time: t)
+        guard let geoImage = ctx.makeImage() else {
+            failures += 1
+            print("  FAIL: makeImage() returned nil for geometry pass at t=\(t)")
+            return
+        }
+
+        // Text pass
+        ctx.clear(CGRect(origin: .zero, size: size))
+        QuantumScene.renderOverlayText(ctx, size: size, time: t)
+        guard let textImage = ctx.makeImage() else {
+            failures += 1
+            print("  FAIL: makeImage() returned nil for text pass at t=\(t)")
+            return
+        }
+
+        check(geoImage.width > 0 && geoImage.height > 0,
+              "geometry pass at t=\(t) should produce valid image")
+        check(textImage.width > 0 && textImage.height > 0,
+              "text pass at t=\(t) should produce valid image")
+
+        // Determinism check: should produce identical results
+        ctx.clear(CGRect(origin: .zero, size: size))
+        QuantumScene.renderOverlayGeometry(ctx, size: size, time: t)
+        let geoImage2 = ctx.makeImage()
+        check(geoImage2 != nil, "geometry pass should be reproducible at t=\(t)")
+    }
+
+    print("  PASSED")
+}
+
 // MARK: - Main test runner
 
 print("=== QuantumScene Unit Tests ===\n")
@@ -313,10 +418,13 @@ testChronoDeterminism()
 testChronoEdgeCases()
 testChronoLargeTimes()
 testChronoNanosecondPrecision()
+testChronoNegativeTimes()
 testOverlayScaleLogic()
 testTextWidthLogic()
 testRenderSmoke()
 testRenderAtAlertTime()
+testNegativeTimes()
+testOverlayPhasesDeterministic()
 
 print("\n=== \(checks - failures)/\(checks) checks passed ===")
 

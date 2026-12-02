@@ -843,10 +843,11 @@ enum QuantumScene {
         }
         // Energy bands rising toward the vault.
         for i in 0..<4 {
-            let p = ((time / 7.5 + Double(i) / 4.0).truncatingRemainder(dividingBy: 1.0))
+            let p = ((time / 7.5 + Double(i) * 0.25).truncatingRemainder(dividingBy: 1.0))
             let y = bottom + CGFloat(p) * (top - bottom)
-            let alpha = CGFloat(0.05 + 0.10 * (1.0 - p))
-            ctx.setStrokeColor(a(C.ice, alpha))
+            // Bands start bright at the bottom and fade as they rise
+            let alpha = CGFloat(0.15 - 0.10 * CGFloat(p))
+            ctx.setStrokeColor(a(C.ice, max(0.05, alpha)))
             ctx.setLineWidth(max(1, h * 0.0014))
             ctx.move(to: CGPoint(x: center.x - halfBottom, y: y))
             ctx.addLine(to: CGPoint(x: center.x + halfBottom, y: y))
