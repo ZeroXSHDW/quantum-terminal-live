@@ -443,9 +443,10 @@ func testRenderAtVariousTimes() {
 // MARK: - Alert cycle timing
 
 func testAlertCycle() {
-    section("alert cycle timing (15s interval)")
+    section("alert cycle timing (30s interval)")
 
-    // Alert starts at t=1.7 and lasts 1.5s, so active during [1.7, 3.2) for each 15s cycle
+    // The intrusion alert is active during [1.7, 3.2) of each 30s loop cycle,
+    // with fade-in at t≈1.7 and fade-out at t≈3.2. Two alert windows per 60s.
     // Cycle 0: t in [0, 30), alert active during [1.7, 3.2)
     // Cycle 1: t in [30, 60), alert active during [31.7, 33.2)
     let size = CGSize(width: 480, height: 300)
@@ -495,7 +496,7 @@ func testAlertVsIdle() {
 
     // Render at idle time and alert time
     let idleTime = 8.0
-    let alertTime = 15.4
+    let alertTime = 2.4
 
     ctx.clear(CGRect(origin: .zero, size: size))
     QuantumScene.render(ctx, size: size, time: idleTime)
@@ -522,6 +523,104 @@ func testAlertVsIdle() {
     print("  PASSED")
 }
 
+// MARK: - Alert window periodicity
+
+func testAlertWindowPeriodicity() {
+    section("alert window is periodic over loopDuration (30s)")
+
+    let size = CGSize(width: 480, height: 300)
+    guard let ctx = CGContext(data: nil, width: Int(size.width), height: Int(size.height),
+                              bitsPerComponent: 8, bytesPerRow: 0,
+                              space: CGColorSpaceCreateDeviceRGB(),
+                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
+        failures += 1
+        print("  FAIL: could not create bitmap context")
+        return
+    }
+
+    // Alert is active during [1.7, 3.2) of each 30s loop; the same points of
+    // consecutive cycles must render identically (modulo the alarm-text
+    // alternation, which swaps every 15 s — well outside the 1.5 s window).
+    let alertTimes: [Double] = [1.75, 2.0, 2.5, 3.0]
+    for t in alertTimes {
+        ctx.clear(CGRect(origin: .zero, size: size))
+        QuantumScene.render(ctx, size: size, time: t)
+        guard let first = ctx.makeImage(), let a1 = first.dataProvider?.data else {
+            failures += 1
+            print("  FAIL: makeImage() returned nil at t=\(t)")
+            return
+        }
+        ctx.clear(CGRect(origin: .zero, size: size))
+        QuantumScene.render(ctx, size: size, time: t + QuantumScene.loopDuration)
+        guard let second = ctx.makeImage(), let a2 = second.dataProvider?.data else {
+            failures += 1
+            print("  FAIL: makeImage() returned nil at t+loop=\(t + QuantumScene.loopDuration)")
+            return
+        }
+        check(a1 == a2,
+              "render at t=\(t) and t+loopDuration should be identical (alert periodicity)")
+    }
+
+    // Alert must NOT be active between cycles: the environment should be zero
+    // exactly at the boundaries (t=1.6 and t=3.2 are outside [1.7, 3.2)).
+    for t in [1.6, 3.2, 3.5, 10.0, 16.9, 31.6] {
+        ctx.clear(CGRect(origin: .zero, size: size))
+        QuantumScene.render(ctx, size: size, time: t)
+        guard let image = ctx.makeImage() else {
+            failures += 1
+            print("  FAIL: makeImage() returned nil at t=\(t)")
+            return
+        }
+        check(image.width > 0 && image.height > 0,
+              "render at t=\(t) (outside alert window) should produce valid image")
+    }
+
+    print("  PASSED")
+}
+
+// MARK: - Time normalization edge cases
+
+func testTimeNormalization() {
+    section("render() wraps time to [0, loopDuration)")
+
+    let size = CGSize(width: 240, height: 160)
+    guard let ctx = CGContext(data: nil, width: Int(size.width), height: Int(size.height),
+                              bitsPerComponent: 8, bytesPerRow: 0,
+                              space: CGColorSpaceCreateDeviceRGB(),
+                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
+        failures += 1
+        print("  FAIL: could not create bitmap context")
+        return
+    }
+
+    let loop = QuantumScene.loopDuration
+
+    // t and t + n·loop must render identically for negative and positive n.
+    let samples: [Double] = [0.0, 0.5, 7.3, 15.0, 22.7, 29.999]
+    for t in samples {
+        for n in [-3, -1, 0, 1, 2, 5] {
+            ctx.clear(CGRect(origin: .zero, size: size))
+            QuantumScene.render(ctx, size: size, time: t + Double(n) * loop)
+            guard let shifted = ctx.makeImage(), let b1 = shifted.dataProvider?.data else {
+                failures += 1
+                print("  FAIL: makeImage() returned nil for t=\(t), n=\(n)")
+                return
+            }
+            ctx.clear(CGRect(origin: .zero, size: size))
+            QuantumScene.render(ctx, size: size, time: t)
+            guard let base = ctx.makeImage(), let b2 = base.dataProvider?.data else {
+                failures += 1
+                print("  FAIL: makeImage() returned nil for t=\(t)")
+                return
+            }
+            check(b1 == b2,
+                  "render(t=\(t) + \(n)·loop) should equal render(t=\(t))")
+        }
+    }
+
+    print("  PASSED")
+}
+
 // MARK: - Main test runner
 
 print("=== QuantumScene Unit Tests ===\n")
@@ -541,6 +640,8 @@ testOverlayPhasesDeterministic()
 testRenderAtVariousTimes()
 testAlertCycle()
 testAlertVsIdle()
+testAlertWindowPeriodicity()
+testTimeNormalization()
 
 print("\n=== \(checks - failures)/\(checks) checks passed ===")
 

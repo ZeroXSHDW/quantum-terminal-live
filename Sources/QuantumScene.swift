@@ -50,19 +50,23 @@ enum QuantumScene {
 
     // MARK: - Entry point
 
+    /// Normalize a raw time value to the [0, loopDuration) range.
+    /// Swift's `truncatingRemainder` preserves the sign of the dividend,
+    /// so negative values yield a negative remainder. Adding loopDuration
+    /// then re‑taking the remainder ensures a always-positive result,
+    /// even for the exact boundary case (e.g. rawTime == loopDuration).
+    private static func normalizedTime(_ rawTime: Double) -> Double {
+        (rawTime.truncatingRemainder(dividingBy: loopDuration) + loopDuration)
+            .truncatingRemainder(dividingBy: loopDuration)
+    }
+
     static func render(_ ctx: CGContext,
                        size: CGSize,
                        time rawTime: Double,
                        base: CGImage? = nil,
                        detail: Double = 1.0,
                        wallClock: Date? = nil) {
-        // Normalize time to [0, loopDuration) handling negative values correctly.
-        // Swift's truncatingRemainder preserves the sign of the dividend, so
-        // negative rawTime yields a negative remainder. Add loopDuration to
-        // shift into the positive range, then take the remainder again to
-        // handle the exact boundary case (e.g., rawTime == loopDuration).
-        let t = (rawTime.truncatingRemainder(dividingBy: loopDuration) + loopDuration)
-            .truncatingRemainder(dividingBy: loopDuration)
+        let t = normalizedTime(rawTime)
         let w = size.width
         let h = size.height
         let s = min(w, h)
@@ -108,13 +112,7 @@ enum QuantumScene {
                                       time rawTime: Double,
                                       detail: Double = 1.0,
                                       wallClock: Date? = nil) {
-        // Normalize time to [0, loopDuration) handling negative values correctly.
-        // Swift's truncatingRemainder preserves the sign of the dividend, so
-        // negative rawTime yields a negative remainder. Add loopDuration to
-        // shift into the positive range, then take the remainder again to
-        // handle the exact boundary case (e.g., rawTime == loopDuration).
-        let t = (rawTime.truncatingRemainder(dividingBy: loopDuration) + loopDuration)
-            .truncatingRemainder(dividingBy: loopDuration)
+        let t = normalizedTime(rawTime)
         let w = size.width, h = size.height, s = min(w, h)
         let center = CGPoint(x: w * 0.5, y: h * coreCenterYFactor)
         let irisR = s * irisRadiusFactor
@@ -130,13 +128,7 @@ enum QuantumScene {
     static func renderOverlayText(_ ctx: CGContext, size: CGSize,
                                   time rawTime: Double,
                                   wallClock: Date? = nil) {
-        // Normalize time to [0, loopDuration) handling negative values correctly.
-        // Swift's truncatingRemainder preserves the sign of the dividend, so
-        // negative rawTime yields a negative remainder. Add loopDuration to
-        // shift into the positive range, then take the remainder again to
-        // handle the exact boundary case (e.g., rawTime == loopDuration).
-        let t = (rawTime.truncatingRemainder(dividingBy: loopDuration) + loopDuration)
-            .truncatingRemainder(dividingBy: loopDuration)
+        let t = normalizedTime(rawTime)
         let w = size.width, h = size.height, s = min(w, h)
         let center = CGPoint(x: w * 0.5, y: h * coreCenterYFactor)
         let irisR = s * irisRadiusFactor
@@ -2010,10 +2002,10 @@ enum QuantumScene {
                                   phase: OverlayPhase) {
         let w = size.width, h = size.height
         let s = min(w, h)
-        let cycle = time.truncatingRemainder(dividingBy: 15.0)
-        guard cycle < 1.7 else { return }
-        let fadeIn = min(1.0, cycle / 0.12)
-        let fadeOut = min(1.0, (1.7 - cycle) / 0.35)
+        let cycle = time.truncatingRemainder(dividingBy: 30.0)
+        guard cycle >= 1.7 && cycle < 3.2 else { return }
+        let fadeIn = min(1.0, (cycle - 1.7) / 0.12)
+        let fadeOut = min(1.0, (3.2 - cycle) / 0.35)
         let flicker = 0.86 + 0.14 * sin(time * omega * 430.0)
         let env = CGFloat(max(0.0, fadeIn * fadeOut * flicker))
         guard env > 0.01 else { return }
