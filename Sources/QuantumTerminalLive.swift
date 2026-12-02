@@ -160,8 +160,13 @@ final class QuantumCanvas: NSView {
     }
 
     private func updateBaseTransform(time: Double) {
+        // Normalize time to [0, duration) handling negative values correctly.
+        // Swift's truncatingRemainder preserves the sign of the dividend, so
+        // negative time yields a negative remainder. Add duration to shift into
+        // the positive range, then take the remainder again to handle the exact
+        // boundary case (e.g., time == duration).
         let duration = QuantumScene.loopDuration
-        let t = ((time.truncatingRemainder(dividingBy: duration)) + duration)
+        let t = (time.truncatingRemainder(dividingBy: duration) + duration)
             .truncatingRemainder(dividingBy: duration)
         let s = min(bounds.width, bounds.height)
         let phase = t * QuantumScene.omega

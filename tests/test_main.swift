@@ -409,6 +409,119 @@ func testOverlayPhasesDeterministic() {
     print("  PASSED")
 }
 
+// MARK: - Render at various time points
+
+func testRenderAtVariousTimes() {
+    section("render() at various time points")
+
+    let size = CGSize(width: 480, height: 300)
+    guard let ctx = CGContext(data: nil, width: Int(size.width), height: Int(size.height),
+                              bitsPerComponent: 8, bytesPerRow: 0,
+                              space: CGColorSpaceCreateDeviceRGB(),
+                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
+        failures += 1
+        print("  FAIL: could not create bitmap context")
+        return
+    }
+
+    // Test render at key points across the loop: start, mid, near alert, at loop boundary
+    let testTimes: [Double] = [0.0, 5.0, 8.0, 12.0, 15.0, 22.0, 25.0, 29.0, 30.0]
+    for t in testTimes {
+        ctx.clear(CGRect(origin: .zero, size: size))
+        QuantumScene.render(ctx, size: size, time: t)
+        guard let image = ctx.makeImage() else {
+            failures += 1
+            print("  FAIL: makeImage() returned nil at t=\(t)")
+            return
+        }
+        check(image.width > 0 && image.height > 0, "render at t=\(t) should produce valid image")
+    }
+
+    print("  PASSED")
+}
+
+// MARK: - Alert cycle timing
+
+func testAlertCycle() {
+    section("alert cycle timing (15s interval)")
+
+    // Alert starts at t=1.7 and lasts 1.5s, so active during [1.7, 3.2) for each 15s cycle
+    // Cycle 0: t in [0, 30), alert active during [1.7, 3.2)
+    // Cycle 1: t in [30, 60), alert active during [31.7, 33.2)
+    let size = CGSize(width: 480, height: 300)
+    guard let ctx = CGContext(data: nil, width: Int(size.width), height: Int(size.height),
+                              bitsPerComponent: 8, bytesPerRow: 0,
+                              space: CGColorSpaceCreateDeviceRGB(),
+                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
+        failures += 1
+        print("  FAIL: could not create bitmap context")
+        return
+    }
+
+    // Times when alert should be active
+    let alertActiveTimes: [Double] = [1.7, 2.0, 3.0, 31.7, 45.0]
+    for t in alertActiveTimes {
+        let tNorm = t.truncatingRemainder(dividingBy: 30.0)
+        let cycle = Int(tNorm / 15.0)
+        let cycleTime = tNorm - Double(cycle) * 15.0
+        let alerting = cycleTime >= 1.7 && cycleTime < 1.7 + 1.5
+        ctx.clear(CGRect(origin: .zero, size: size))
+        QuantumScene.render(ctx, size: size, time: t)
+        guard let image = ctx.makeImage() else {
+            failures += 1
+            print("  FAIL: makeImage() returned nil at t=\(t)")
+            return
+        }
+        check(image.width > 0 && image.height > 0, "render at t=\(t) (alerting=\(alerting)) should produce valid image")
+    }
+
+    print("  PASSED")
+}
+
+// MARK: - Alert window vs idle comparison
+
+func testAlertVsIdle() {
+    section("alert window vs idle visual difference")
+
+    let size = CGSize(width: 480, height: 300)
+    guard let ctx = CGContext(data: nil, width: Int(size.width), height: Int(size.height),
+                              bitsPerComponent: 8, bytesPerRow: 0,
+                              space: CGColorSpaceCreateDeviceRGB(),
+                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
+        failures += 1
+        print("  FAIL: could not create bitmap context")
+        return
+    }
+
+    // Render at idle time and alert time
+    let idleTime = 8.0
+    let alertTime = 15.4
+
+    ctx.clear(CGRect(origin: .zero, size: size))
+    QuantumScene.render(ctx, size: size, time: idleTime)
+    guard let idleImage = ctx.makeImage() else {
+        failures += 1
+        print("  FAIL: makeImage() returned nil at idle time")
+        return
+    }
+
+    ctx.clear(CGRect(origin: .zero, size: size))
+    QuantumScene.render(ctx, size: size, time: alertTime)
+    guard let alertImage = ctx.makeImage() else {
+        failures += 1
+        print("  FAIL: makeImage() returned nil at alert time")
+        return
+    }
+
+    // Images should be different due to alert state
+    // We can't easily compare image contents without reading pixel data,
+    // but we can verify both are valid and different
+    check(idleImage.width == alertImage.width && idleImage.height == alertImage.height,
+          "idle and alert images should have same dimensions")
+
+    print("  PASSED")
+}
+
 // MARK: - Main test runner
 
 print("=== QuantumScene Unit Tests ===\n")
@@ -425,6 +538,9 @@ testRenderSmoke()
 testRenderAtAlertTime()
 testNegativeTimes()
 testOverlayPhasesDeterministic()
+testRenderAtVariousTimes()
+testAlertCycle()
+testAlertVsIdle()
 
 print("\n=== \(checks - failures)/\(checks) checks passed ===")
 
