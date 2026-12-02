@@ -102,8 +102,12 @@ func testChronoEdgeCases() {
               "secondsOfDay out of range for t=\(t): \(chrono.secondsOfDay)")
         check(chrono.fraction >= 0.0 && chrono.fraction < 1.0,
               "fraction should be in [0, 1) for t=\(t), got \(chrono.fraction)")
-        check(chrono.colonAlpha == 1.0 || chrono.colonAlpha == 0.18,
-              "colonAlpha should be 1.0 or 0.18 for t=\(t), got \(chrono.colonAlpha)")
+        // colonAlpha depends on fraction relative to 0.52 threshold
+        if chrono.fraction < 0.52 {
+            check(chrono.colonAlpha == 1.0, "colonAlpha should be 1.0 when fraction=\(chrono.fraction) < 0.52, got \(chrono.colonAlpha)")
+        } else {
+            check(chrono.colonAlpha == 0.18, "colonAlpha should be 0.18 when fraction=\(chrono.fraction) >= 0.52, got \(chrono.colonAlpha)")
+        }
     }
 
     // The loop must wrap exactly: t and t + loopDuration render the same clock
@@ -111,6 +115,12 @@ func testChronoEdgeCases() {
     let atZero = QuantumScene.chrono(nil, time: 0)
     let atLoop = QuantumScene.chrono(nil, time: QuantumScene.loopDuration)
     check(atZero == atLoop, "chrono should be periodic over loopDuration")
+
+    // Test that exact second boundaries work correctly
+    let atSecondBoundary = QuantumScene.chrono(nil, time: 1.0)
+    check(atSecondBoundary.second == 1, "second should be 1 at t=1.0, got \(atSecondBoundary.second)")
+    check(atSecondBoundary.minute == 0, "minute should wrap at second boundary")
+    check(atSecondBoundary.secondsOfDay == 1, "secondsOfDay should be 1 at t=1.0")
 
     print("  PASSED")
 }
@@ -168,6 +178,15 @@ func testTextWidthLogic() {
     check(QuantumScene.textWidth("Hello", size: 12, kern: 0) == width1,
           "textWidth should be stable across calls")
 
+    // Test with non-zero kern adjustment.
+    let kernedWidth = QuantumScene.textWidth("Test", size: 14, kern: 0.5)
+    check(kernedWidth > 0, "textWidth with kern should be positive, got \(kernedWidth)")
+
+    // Test textWidth stability with different kern values.
+    let widthA = QuantumScene.textWidth("ABC", size: 16, kern: 0.0)
+    let widthB = QuantumScene.textWidth("ABC", size: 16, kern: 0.5)
+    check(widthB != widthA, "textWidth should differ with different kern values")
+
     print("  PASSED")
 }
 
@@ -203,6 +222,88 @@ func testRenderSmoke() {
     print("  PASSED")
 }
 
+// MARK: - Large time values and loop wrapping
+
+func testChronoLargeTimes() {
+    section("chrono() large time values and loop wrapping")
+
+    // Test very large time values that should wrap correctly
+    let largeTimes: [Double] = [
+        300.0,      // 10 loops
+        301.5,      // 10 loops + 0.5s
+        1000.0,     // ~33 loops
+        12345.6789  // arbitrary large
+    ]
+
+    for t in largeTimes {
+        let chrono = QuantumScene.chrono(nil, time: t)
+        check(!chrono.hash.isEmpty, "hash should not be empty for t=\(t)")
+        check(chrono.zone == "UTC", "zone should be UTC for t=\(t)")
+        // The time should wrap within the loop duration
+        let wrappedTime = t.truncatingRemainder(dividingBy: QuantumScene.loopDuration)
+        let expected = QuantumScene.chrono(nil, time: wrappedTime)
+        check(chrono == expected, "chrono should be periodic for t=\(t)")
+    }
+
+    print("  PASSED")
+}
+
+// MARK: - nanosecond precision fraction tests
+
+func testChronoNanosecondPrecision() {
+    section("chrono() nanosecond precision")
+
+    // Test that fraction captures sub-second precision correctly
+    let fractionalTimes: [Double] = [
+        12.345,     // 12.345s into the loop
+        7.5,        // mid-point
+        0.001,      // very early in the second
+        29.999,     // very late in the loop
+    ]
+
+    for t in fractionalTimes {
+        let chrono = QuantumScene.chrono(nil, time: t)
+        // Fraction should be the fractional part of the time (modulo 30s)
+        let expectedFraction = (t.truncatingRemainder(dividingBy: 1.0))
+        // Allow small floating point tolerance
+        check(abs(chrono.fraction - expectedFraction) < 0.001,
+              "fraction mismatch for t=\(t): expected ~\(expectedFraction), got \(chrono.fraction)")
+    }
+
+    print("  PASSED")
+}
+
+// MARK: - Render at alert time point
+
+func testRenderAtAlertTime() {
+    section("render() at alert time point")
+
+    let size = CGSize(width: 480, height: 300)
+    guard let ctx = CGContext(data: nil, width: Int(size.width), height: Int(size.height),
+                              bitsPerComponent: 8, bytesPerRow: 0,
+                              space: CGColorSpaceCreateDeviceRGB(),
+                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
+        failures += 1
+        print("  FAIL: could not create bitmap context")
+        return
+    }
+
+    // At t=15.0, the intrusion alert should trigger (0.5s into the 1.7s alert window)
+    let alertTime = 15.0
+    ctx.clear(CGRect(origin: .zero, size: size))
+    QuantumScene.render(ctx, size: size, time: alertTime)
+    guard let image = ctx.makeImage() else {
+        failures += 1
+        print("  FAIL: makeImage() returned nil at alert time t=\(alertTime)")
+        return
+    }
+
+    // Verify the image was created successfully
+    check(image.width > 0 && image.height > 0, "render at t=15 should produce valid image")
+
+    print("  PASSED")
+}
+
 // MARK: - Main test runner
 
 print("=== QuantumScene Unit Tests ===\n")
@@ -210,9 +311,12 @@ print("=== QuantumScene Unit Tests ===\n")
 testRandDeterminism()
 testChronoDeterminism()
 testChronoEdgeCases()
+testChronoLargeTimes()
+testChronoNanosecondPrecision()
 testOverlayScaleLogic()
 testTextWidthLogic()
 testRenderSmoke()
+testRenderAtAlertTime()
 
 print("\n=== \(checks - failures)/\(checks) checks passed ===")
 

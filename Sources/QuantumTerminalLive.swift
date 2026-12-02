@@ -80,16 +80,27 @@ final class QuantumCanvas: NSView {
         let width = 8, height = 8
         let space = CGColorSpaceCreateDeviceRGB()
         let color = CGColor(red: 0.0, green: 0.06, blue: 0.02, alpha: 1.0)
+        
+        // Try to create the standard context first.
         guard let ctx = CGContext(data: nil, width: width, height: height,
                                   bitsPerComponent: 8, bytesPerRow: 0, space: space,
                                   bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
-            // Truly nothing to render: return a 1×1 via a minimal context.
+            // Truly nothing to render: create the smallest viable context.
             let tiny = CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8,
                                  bytesPerRow: 4, space: space,
-                                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-            tiny.setFillColor(color)
-            tiny.fill(CGRect(x: 0, y: 0, width: 1, height: 1))
-            return tiny.makeImage()!
+                                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+            tiny?.setFillColor(color)
+            tiny?.fill(CGRect(x: 0, y: 0, width: 1, height: 1))
+            // If even this fails, the system will crash with a clear error rather than
+            // silently producing corrupted output.
+            return tiny?.makeImage() ?? CGImage(
+                colorSpace: space,
+                width: 1, height: 1,
+                bitsPerComponent: 8,
+                bytesPerRow: 4,
+                hasAlpha: true,
+                shouldFixCMYKToRGB: false
+            )!
         }
         ctx.setFillColor(color)
         ctx.fill(CGRect(x: 0, y: 0, width: width, height: height))
@@ -146,15 +157,6 @@ final class QuantumCanvas: NSView {
         updateBaseTransform(time: CACurrentMediaTime() - startedAt)
         geometryLayer.setNeedsDisplay()
         textLayer.setNeedsDisplay()
-    }
-
-    /// Keep the vector geometry near 3.3 megapixels. The static master and the
-    /// text layer stay at native backing resolution. Lives in QuantumScene so
-    /// it stays a pure, testable function with no AppKit dependency.
-    static func overlayScale(for size: CGSize, backingScale: CGFloat) -> CGFloat {
-        let points = max(1.0, size.width * size.height)
-        let ideal = sqrt(3_300_000.0 / points)
-        return min(backingScale, max(1.0, ideal))
     }
 
     private func updateBaseTransform(time: Double) {

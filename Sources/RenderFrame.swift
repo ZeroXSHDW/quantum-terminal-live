@@ -7,9 +7,15 @@ guard CommandLine.arguments.count >= 5 else {
 }
 let input = CommandLine.arguments[1]
 let output = CommandLine.arguments[2]
-let width = Int(CommandLine.arguments[3])!
-let height = Int(CommandLine.arguments[4])!
-let time = CommandLine.arguments.count > 5 ? Double(CommandLine.arguments[5])! : 15.0
+guard let width = Int(CommandLine.arguments[3]),
+      let height = Int(CommandLine.arguments[4]),
+      width > 0, height > 0 else {
+    fputs("invalid dimensions\n", stderr)
+    exit(2)
+}
+let time = CommandLine.arguments.count > 5
+    ? Double(CommandLine.arguments[5]) ?? 15.0
+    : 15.0
 
 let url = URL(fileURLWithPath: input) as CFURL
 guard let source = CGImageSourceCreateWithURL(url, nil),
