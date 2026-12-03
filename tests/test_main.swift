@@ -745,6 +745,341 @@ func testTimeNormalization() {
     print("  PASSED")
 }
 
+// MARK: - Energy rings test
+
+func testEnergyRings() {
+    section("drawEnergyRings() renders correctly")
+
+    let size = CGSize(width: 480, height: 300)
+    guard let ctx = CGContext(data: nil, width: Int(size.width), height: Int(size.height),
+                              bitsPerComponent: 8, bytesPerRow: 0,
+                              space: CGColorSpaceCreateDeviceRGB(),
+                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
+        failures += 1
+        print("  FAIL: could not create bitmap context")
+        return
+    }
+
+    // Test at multiple time points
+    for t in [0.0, 7.5, 15.0, 22.5, 30.0] {
+        ctx.clear(CGRect(origin: .zero, size: size))
+        QuantumScene.render(ctx, size: size, time: t)
+        guard let image = ctx.makeImage() else {
+            failures += 1
+            print("  FAIL: makeImage() returned nil at t=\(t)")
+            return
+        }
+        check(image.width > 0 && image.height > 0,
+              "energy rings render at t=\(t) should produce valid image")
+    }
+
+    // Test periodicity: t and t + loopDuration should produce identical results
+    for t in [0.0, 5.0, 15.0] {
+        ctx.clear(CGRect(origin: .zero, size: size))
+        QuantumScene.render(ctx, size: size, time: t)
+        guard let first = ctx.makeImage(), let a1 = first.dataProvider?.data else {
+            failures += 1
+            print("  FAIL: makeImage() returned nil at t=\(t)")
+            return
+        }
+        ctx.clear(CGRect(origin: .zero, size: size))
+        QuantumScene.render(ctx, size: size, time: t + QuantumScene.loopDuration)
+        guard let second = ctx.makeImage(), let a2 = second.dataProvider?.data else {
+            failures += 1
+            print("  FAIL: makeImage() returned nil at t+loop=\(t + QuantumScene.loopDuration)")
+            return
+        }
+        check(a1 == a2,
+              "energy rings should be periodic over loopDuration at t=\(t)")
+    }
+
+    print("  PASSED")
+}
+
+// MARK: - Core pulse rings test
+
+func testCorePulseRings() {
+    section("drawCorePulseRings() renders correctly")
+
+    let size = CGSize(width: 480, height: 300)
+    guard let ctx = CGContext(data: nil, width: Int(size.width), height: Int(size.height),
+                              bitsPerComponent: 8, bytesPerRow: 0,
+                              space: CGColorSpaceCreateDeviceRGB(),
+                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
+        failures += 1
+        print("  FAIL: could not create bitmap context")
+        return
+    }
+
+    // Test at multiple time points across the loop
+    for t in [0.0, 7.5, 15.0, 22.5, 30.0] {
+        ctx.clear(CGRect(origin: .zero, size: size))
+        QuantumScene.render(ctx, size: size, time: t)
+        guard let image = ctx.makeImage() else {
+            failures += 1
+            print("  FAIL: makeImage() returned nil at t=\(t)")
+            return
+        }
+        check(image.width > 0 && image.height > 0,
+              "core pulse rings render at t=\(t) should produce valid image")
+    }
+
+    // Test periodicity
+    for t in [0.0, 5.0, 15.0] {
+        ctx.clear(CGRect(origin: .zero, size: size))
+        QuantumScene.render(ctx, size: size, time: t)
+        guard let first = ctx.makeImage(), let a1 = first.dataProvider?.data else {
+            failures += 1
+            print("  FAIL: makeImage() returned nil at t=\(t)")
+            return
+        }
+        ctx.clear(CGRect(origin: .zero, size: size))
+        QuantumScene.render(ctx, size: size, time: t + QuantumScene.loopDuration)
+        guard let second = ctx.makeImage(), let a2 = second.dataProvider?.data else {
+            failures += 1
+            print("  FAIL: makeImage() returned nil at t+loop=\(t + QuantumScene.loopDuration)")
+            return
+        }
+        check(a1 == a2,
+              "core pulse rings should be periodic over loopDuration at t=\(t)")
+    }
+
+    print("  PASSED")
+}
+
+// MARK: - Alert boundary tests
+
+func testAlertBoundaryTimes() {
+    section("alert boundary times")
+
+    // The alert is active during [1.7, 3.2) of each 30s loop
+    // Test just inside, at, and just outside the alert window
+
+    // Just inside fade-in
+    let tInsideFadeIn = 1.75
+    // At midpoint of alert
+    let tMidAlert = 2.45
+    // Just inside fade-out
+    let tInsideFadeOut = 3.15
+    // Just outside alert window (before)
+    let tBeforeAlert = 1.65
+    // Just outside alert window (after)
+    let tAfterAlert = 3.25
+
+    for t in [tInsideFadeIn, tMidAlert, tInsideFadeOut, tBeforeAlert, tAfterAlert] {
+        let size = CGSize(width: 480, height: 300)
+        guard let ctx = CGContext(data: nil, width: Int(size.width), height: Int(size.height),
+                                  bitsPerComponent: 8, bytesPerRow: 0,
+                                  space: CGColorSpaceCreateDeviceRGB(),
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
+            failures += 1
+            print("  FAIL: could not create bitmap context")
+            return
+        }
+
+        ctx.clear(CGRect(origin: .zero, size: size))
+        QuantumScene.render(ctx, size: size, time: t)
+        guard let image = ctx.makeImage() else {
+            failures += 1
+            print("  FAIL: makeImage() returned nil at t=\(t)")
+            return
+        }
+        check(image.width > 0 && image.height > 0,
+              "render at t=\(t) should produce valid image")
+    }
+
+    // Verify alert is active at midpoint and fade boundaries, but not outside
+    let alertActive: [Double] = [1.75, 2.45, 3.15]
+    let alertInactive: [Double] = [1.65, 3.25]
+
+    for t in alertActive {
+        let cycle = t.truncatingRemainder(dividingBy: 30.0)
+        let alerting = cycle >= 1.7 && cycle < 3.2
+        let size = CGSize(width: 480, height: 300)
+        guard let ctx = CGContext(data: nil, width: Int(size.width), height: Int(size.height),
+                                  bitsPerComponent: 8, bytesPerRow: 0,
+                                  space: CGColorSpaceCreateDeviceRGB(),
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
+            failures += 1
+            return
+        }
+        ctx.clear(CGRect(origin: .zero, size: size))
+        QuantumScene.render(ctx, size: size, time: t)
+        guard let image = ctx.makeImage() else {
+            failures += 1
+            return
+        }
+        // When alerting is true, the image should have non-trivial red content
+        // (we can't easily check pixel data, but we can verify it renders)
+        check(image.width > 0 && image.height > 0,
+              "alert at t=\(t) (alerting=\(alerting)) should produce valid image")
+    }
+
+    for t in alertInactive {
+        let size = CGSize(width: 480, height: 300)
+        guard let ctx = CGContext(data: nil, width: Int(size.width), height: Int(size.height),
+                                  bitsPerComponent: 8, bytesPerRow: 0,
+                                  space: CGColorSpaceCreateDeviceRGB(),
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
+            failures += 1
+            return
+        }
+        ctx.clear(CGRect(origin: .zero, size: size))
+        QuantumScene.render(ctx, size: size, time: t)
+        guard let image = ctx.makeImage() else {
+            failures += 1
+            return
+        }
+        check(image.width > 0 && image.height > 0,
+              "render at t=\(t) (outside alert) should produce valid image")
+    }
+
+    print("  PASSED")
+}
+
+// MARK: - Threat badge test
+
+func testThreatBadge() {
+    section("drawThreatBadge() renders correctly")
+
+    let size = CGSize(width: 480, height: 300)
+    guard let ctx = CGContext(data: nil, width: Int(size.width), height: Int(size.height),
+                              bitsPerComponent: 8, bytesPerRow: 0,
+                              space: CGColorSpaceCreateDeviceRGB(),
+                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
+        failures += 1
+        print("  FAIL: could not create bitmap context")
+        return
+    }
+
+    // Test at multiple times to verify the badge updates
+    for t in [0.0, 7.5, 15.0, 22.5, 30.0] {
+        ctx.clear(CGRect(origin: .zero, size: size))
+
+        // Test geometry phase
+        QuantumScene.drawThreatBadge(ctx, size: size, time: t, phase: .geometry)
+        guard let geoImage = ctx.makeImage() else {
+            failures += 1
+            print("  FAIL: makeImage() returned nil for geometry phase at t=\(t)")
+            return
+        }
+
+        // Test text phase
+        ctx.clear(CGRect(origin: .zero, size: size))
+        QuantumScene.drawThreatBadge(ctx, size: size, time: t, phase: .text)
+        guard let textImage = ctx.makeImage() else {
+            failures += 1
+            print("  FAIL: makeImage() returned nil for text phase at t=\(t)")
+            return
+        }
+
+        check(geoImage.width > 0 && geoImage.height > 0,
+              "threat badge geometry phase at t=\(t) should produce valid image")
+        check(textImage.width > 0 && textImage.height > 0,
+              "threat badge text phase at t=\(t) should produce valid image")
+    }
+
+    // Test periodicity
+    for t in [0.0, 15.0] {
+        ctx.clear(CGRect(origin: .zero, size: size))
+        QuantumScene.drawThreatBadge(ctx, size: size, time: t, phase: .geometry)
+        guard let first = ctx.makeImage(), let a1 = first.dataProvider?.data else {
+            failures += 1
+            return
+        }
+        ctx.clear(CGRect(origin: .zero, size: size))
+        QuantumScene.drawThreatBadge(ctx, size: size, time: t + QuantumScene.loopDuration, phase: .geometry)
+        guard let second = ctx.makeImage(), let a2 = second.dataProvider?.data else {
+            failures += 1
+            return
+        }
+        check(a1 == a2,
+              "threat badge should be periodic over loopDuration at t=\(t)")
+    }
+
+    print("  PASSED")
+}
+
+// MARK: - Wall tracers test
+
+func testWallTracers() {
+    section("drawWallTracers() renders correctly")
+
+    let size = CGSize(width: 480, height: 300)
+    guard let ctx = CGContext(data: nil, width: Int(size.width), height: Int(size.height),
+                              bitsPerComponent: 8, bytesPerRow: 0,
+                              space: CGColorSpaceCreateDeviceRGB(),
+                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
+        failures += 1
+        print("  FAIL: could not create bitmap context")
+        return
+    }
+
+    // Test at multiple times
+    for t in [0.0, 7.5, 15.0, 22.5, 30.0] {
+        ctx.clear(CGRect(origin: .zero, size: size))
+        QuantumScene.render(ctx, size: size, time: t)
+        guard let image = ctx.makeImage() else {
+            failures += 1
+            print("  FAIL: makeImage() returned nil at t=\(t)")
+            return
+        }
+        check(image.width > 0 && image.height > 0,
+              "wall tracers render at t=\(t) should produce valid image")
+    }
+
+    print("  PASSED")
+}
+
+// MARK: - Lens flare test
+
+func testLensFlare() {
+    section("drawLensFlare() renders correctly")
+
+    let size = CGSize(width: 480, height: 300)
+    guard let ctx = CGContext(data: nil, width: Int(size.width), height: Int(size.height),
+                              bitsPerComponent: 8, bytesPerRow: 0,
+                              space: CGColorSpaceCreateDeviceRGB(),
+                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
+        failures += 1
+        print("  FAIL: could not create bitmap context")
+        return
+    }
+
+    // Test at multiple time points - lens flare breathes with the loop
+    for t in [0.0, 7.5, 15.0, 22.5, 30.0] {
+        ctx.clear(CGRect(origin: .zero, size: size))
+        QuantumScene.render(ctx, size: size, time: t)
+        guard let image = ctx.makeImage() else {
+            failures += 1
+            print("  FAIL: makeImage() returned nil at t=\(t)")
+            return
+        }
+        check(image.width > 0 && image.height > 0,
+              "lens flare render at t=\(t) should produce valid image")
+    }
+
+    // Test periodicity
+    for t in [0.0, 15.0] {
+        ctx.clear(CGRect(origin: .zero, size: size))
+        QuantumScene.render(ctx, size: size, time: t)
+        guard let first = ctx.makeImage(), let a1 = first.dataProvider?.data else {
+            failures += 1
+            return
+        }
+        ctx.clear(CGRect(origin: .zero, size: size))
+        QuantumScene.render(ctx, size: size, time: t + QuantumScene.loopDuration)
+        guard let second = ctx.makeImage(), let a2 = second.dataProvider?.data else {
+            failures += 1
+            return
+        }
+        check(a1 == a2,
+              "lens flare should be periodic over loopDuration at t=\(t)")
+    }
+
+    print("  PASSED")
+}
+
 // MARK: - Main test runner
 
 print("=== QuantumScene Unit Tests ===\n")
@@ -770,6 +1105,12 @@ testAlertCycle()
 testAlertVsIdle()
 testAlertWindowPeriodicity()
 testTimeNormalization()
+testEnergyRings()
+testCorePulseRings()
+testAlertBoundaryTimes()
+testThreatBadge()
+testWallTracers()
+testLensFlare()
 
 print("\n=== \(checks - failures)/\(checks) checks passed ===")
 

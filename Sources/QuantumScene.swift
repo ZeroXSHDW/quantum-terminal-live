@@ -17,7 +17,9 @@ enum QuantumScene {
     static let coreCenterYFactor: CGFloat = 0.555
 
     /// Live-app hint: 0 when the user has been idle, rising toward 1 right after
-    /// input. The renderer uses it to make the digital rain brighten briefly.
+    /// input. The renderer uses it to make the digital rain brighten briefly and
+    /// the near bokeh pulse more vivid. Set from the ScreenSaver delegate callbacks
+    /// (`hasUserPressedKey`, `hasUserMovedEvent`). Range is [0.0, 1.0], default 0.0.
     /// The movie/preview renderers leave it at 0 for determinism.
     static var activity: CGFloat = 0.0
 
@@ -161,61 +163,6 @@ enum QuantumScene {
         ctx.restoreGState()
     }
 
-    private static func drawOverlay(_ ctx: CGContext, size: CGSize,
-                                    center: CGPoint, irisR: CGFloat, t: Double,
-                                    detail: Double, wallClock: Date?,
-                                    phase: OverlayPhase) {
-        ctx.setBlendMode(.screen)
-        ctx.setLineCap(.round)
-        ctx.setLineJoin(.round)
-
-        if phase == .geometry {
-            drawDepthRays(ctx, size: size, center: center, time: t)
-            drawTunnel(ctx, size: size, center: center, time: t)
-            drawLightSweep(ctx, size: size, center: center, time: t)
-            drawNearBokeh(ctx, size: size, time: t, activity: QuantumScene.activity)
-            drawEchoRadar(ctx, size: size, center: center, time: t)
-            drawDepthDust(ctx, size: size, center: center, time: t)
-            drawTwinkle(ctx, size: size, time: t)
-            drawMatrixRain(ctx, size: size, time: t)
-            drawComets(ctx, size: size, time: t)
-            drawRadar(ctx, size: size, center: center, time: t, detail: detail)
-            drawBeam(ctx, size: size, center: center, irisR: irisR, time: t)
-            drawEnergyRings(ctx, size: size, center: center, irisR: irisR, time: t)
-            drawCore(ctx, size: size, center: center, time: t)
-            drawCorePulseRings(ctx, size: size, center: center, irisR: irisR, time: t)
-            drawSearchlight(ctx, size: size, center: center, time: t)
-            drawLensFlare(ctx, size: size, center: center, time: t)
-            drawOrbitalTraffic(ctx, size: size, center: center, irisR: irisR, time: t)
-            drawPylonTraffic(ctx, size: size, time: t)
-            drawParticles(ctx, size: size, time: t)
-            drawThreatPings(ctx, size: size, center: center, irisR: irisR, time: t)
-            drawScanSweep(ctx, size: size, time: t)
-            drawDataStreams(ctx, size: size, time: t)
-            drawWallTracers(ctx, size: size, time: t)
-        } else {
-            drawCodeRain(ctx, size: size, time: t)
-        }
-
-        drawChrono(ctx, size: size, time: t, wallClock: wallClock, phase: phase)
-        drawTelemetry(ctx, size: size, time: t, phase: phase)
-        drawProcessTable(ctx, size: size, time: t, phase: phase)
-        drawThreatBadge(ctx, size: size, time: t, phase: phase)
-        drawTerminal(ctx, size: size, time: t, wallClock: wallClock, phase: phase)
-        drawTrace(ctx, size: size, time: t, phase: phase)
-        drawHexDump(ctx, size: size, time: t, phase: phase)
-        drawTicker(ctx, size: size, time: t, phase: phase)
-        drawHUD(ctx, size: size, time: t, phase: phase)
-        drawAlert(ctx, size: size, time: t, phase: phase)
-
-        if phase == .geometry {
-            drawBokeh(ctx, size: size, time: t)
-            drawScanlines(ctx, size: size)
-        } else {
-            drawGlitch(ctx, size: size, time: t)
-        }
-    }
-
     // MARK: - Overlay backing scale
 
     /// Keep the vector geometry near 3.3 megapixels: the scale shrinks on huge
@@ -284,7 +231,7 @@ enum QuantumScene {
 
         if phase == .geometry {
             drawBokeh(ctx, size: size, time: t)
-            drawScanlines(ctx: ctx, size: size)
+            drawScanlines(ctx, size: size)
         } else {
             drawGlitch(ctx, size: size, time: t)
         }
