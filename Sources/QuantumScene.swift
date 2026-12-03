@@ -1352,24 +1352,20 @@ enum QuantumScene {
     /// verify determinism.
     static func chrono(_ wallClock: Date?, time: Double) -> Chrono {
         let loopTime = normalizedTime(time)
-        let date = wallClock ?? Date(timeIntervalSince1970: 1_792_471_020 + loopTime)
-        let calendar = utcCalendar
+        // Use a fixed UTC epoch that maps to the synthetic loop origin.
+        // The Date is constructed so that its UTC components match the
+        // normalized loop time offset from the project epoch (1792471020 = 2026-06-22).
+        let baseDate = Date(timeIntervalSince1970: 1_792_471_020 + loopTime)
+        let calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
         let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute, .second, .weekday],
-                                            from: date)
+                                            from: baseDate)
         
-        let ts = date.timeIntervalSince1970
+        let ts = baseDate.timeIntervalSince1970
         let fraction = ts.truncatingRemainder(dividingBy: 1)
         
-        let offset = calendar.timeZone.secondsFromGMT(for: date)
-        let absOffset = abs(offset)
-        let zone: String
-        if offset == 0 {
-            zone = "UTC"
-        } else {
-            let h = absOffset / 3600
-            let m = (absOffset % 3600) / 60
-            zone = String(format: "UTC%@%02d:%02d", offset < 0 ? "-" : "+", h, m)
-        }
+        // TimeZone at 0 offset, so zone is always "UTC".
+        let zone = "UTC"
         
         let weekday = weekdayNames[max(0, min(6, (parts.weekday ?? 1) - 1))]
         let second = parts.second ?? 0
