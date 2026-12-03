@@ -227,6 +227,69 @@ enum QuantumScene {
         return min(backingScale, max(1.0, ideal))
     }
 
+    // MARK: - Overlay phase
+
+    /// Render the overlay for the given phase (geometry or text).
+    ///
+    /// This function is split into two modes so the live desktop can draw the
+    /// heavy vector geometry at a reduced backing scale while keeping text at
+    /// full Retina resolution. The movie and preview renderers invoke both
+    /// passes back to back into the same context.
+    private static func drawOverlay(_ ctx: CGContext, size: CGSize,
+                                    center: CGPoint, irisR: CGFloat, t: Double,
+                                    detail: Double, wallClock: Date?,
+                                    phase: OverlayPhase) {
+        ctx.setBlendMode(.screen)
+        ctx.setLineCap(.round)
+        ctx.setLineJoin(.round)
+
+        if phase == .geometry {
+            drawDepthRays(ctx, size: size, center: center, time: t)
+            drawTunnel(ctx, size: size, center: center, time: t)
+            drawLightSweep(ctx, size: size, center: center, time: t)
+            drawNearBokeh(ctx, size: size, time: t, activity: QuantumScene.activity)
+            drawEchoRadar(ctx, size: size, center: center, time: t)
+            drawDepthDust(ctx, size: size, center: center, time: t)
+            drawTwinkle(ctx, size: size, time: t)
+            drawMatrixRain(ctx, size: size, time: t)
+            drawComets(ctx, size: size, time: t)
+            drawRadar(ctx, size: size, center: center, time: t, detail: detail)
+            drawBeam(ctx, size: size, center: center, irisR: irisR, time: t)
+            drawEnergyRings(ctx, size: size, center: center, irisR: irisR, time: t)
+            drawCore(ctx, size: size, center: center, time: t)
+            drawCorePulseRings(ctx, size: size, center: center, irisR: irisR, time: t)
+            drawSearchlight(ctx, size: size, center: center, time: t)
+            drawLensFlare(ctx, size: size, center: center, time: t)
+            drawOrbitalTraffic(ctx, size: size, center: center, irisR: irisR, time: t)
+            drawPylonTraffic(ctx, size: size, time: t)
+            drawParticles(ctx, size: size, time: t)
+            drawThreatPings(ctx, size: size, center: center, irisR: irisR, time: t)
+            drawScanSweep(ctx, size: size, time: t)
+            drawDataStreams(ctx, size: size, time: t)
+            drawWallTracers(ctx, size: size, time: t)
+        } else {
+            drawCodeRain(ctx, size: size, time: t)
+        }
+
+        drawChrono(ctx, size: size, time: t, wallClock: wallClock, phase: phase)
+        drawTelemetry(ctx, size: size, time: t, phase: phase)
+        drawProcessTable(ctx, size: size, time: t, phase: phase)
+        drawThreatBadge(ctx, size: size, time: t, phase: phase)
+        drawTerminal(ctx, size: size, time: t, wallClock: wallClock, phase: phase)
+        drawTrace(ctx, size: size, time: t, phase: phase)
+        drawHexDump(ctx, size: size, time: t, phase: phase)
+        drawTicker(ctx, size: size, time: t, phase: phase)
+        drawHUD(ctx, size: size, time: t, phase: phase)
+        drawAlert(ctx, size: size, time: t, phase: phase)
+
+        if phase == .geometry {
+            drawBokeh(ctx, size: size, time: t)
+            drawScanlines(ctx: ctx, size: size)
+        } else {
+            drawGlitch(ctx, size: size, time: t)
+        }
+    }
+
     // MARK: - Depth void (Matrix backdrop)
 
     /// Faint rays radiating from the vanishing point, like light bleeding down
@@ -1341,31 +1404,42 @@ enum QuantumScene {
     /// time get loop-consistent readings. Internal so the test target can
     /// verify determinism.
     static func chrono(_ wallClock: Date?, time: Double) -> Chrono {
-        let date = wallClock ?? Date(timeIntervalSince1970: 1_792_471_020 + normalizedTime(time))
+        let loopTime = normalizedTime(time)
+        let date = wallClock ?? Date(timeIntervalSince1970: 1_792_471_020 + loopTime)
         let calendar = utcCalendar
         let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute, .second, .weekday],
                                             from: date)
-        let fraction = date.timeIntervalSince1970.truncatingRemainder(dividingBy: 1)
+        
+        let ts = date.timeIntervalSince1970
+        let fraction = ts.truncatingRemainder(dividingBy: 1)
+        
         let offset = calendar.timeZone.secondsFromGMT(for: date)
         let absOffset = abs(offset)
         let zone: String
         if offset == 0 {
             zone = "UTC"
         } else {
-            zone = String(format: "UTC%@%02d:%02d", offset < 0 ? "-" : "+",
-                          absOffset / 3600, (absOffset % 3600) / 60)
+            let h = absOffset / 3600
+            let m = (absOffset % 3600) / 60
+            zone = String(format: "UTC%@%02d:%02d", offset < 0 ? "-" : "+", h, m)
         }
+        
         let weekday = weekdayNames[max(0, min(6, (parts.weekday ?? 1) - 1))]
         let second = parts.second ?? 0
         let hour = parts.hour ?? 0
         let minute = parts.minute ?? 0
+        
+        // Use a 64-bit cast to avoid overflow on 32-bit platforms if they ever
+        // run the scene logic (e.g. for remote previews).
+        let hashValue = UInt32(truncatingIfNeeded: Int64(ts))
+        
         return Chrono(
             hourMinute: String(format: "%02d:%02d", hour, minute),
             seconds: String(format: "%02d", second),
             date: String(format: "%04d.%02d.%02d  %@",
                          parts.year ?? 2026, parts.month ?? 1, parts.day ?? 1, weekday),
             zone: zone,
-            hash: String(format: "%08X", UInt32(truncatingIfNeeded: Int(date.timeIntervalSince1970))),
+            hash: String(format: "%08X", hashValue),
             second: second,
             hour: hour,
             minute: minute,
@@ -2282,9 +2356,13 @@ enum QuantumScene {
     private static var fontCache: [CGFloat: CTFont] = [:]
 
     private static func cacheable(_ text: String) -> Bool {
-        if text.count > 32 { return false }
-        // Avoid churning the cache with per-frame telemetry counters.
-        if text.count > 4 && text.allSatisfy({ $0.isNumber }) { return false }
+        let count = text.count
+        if count > 32 { return false }
+        // Avoid churning the cache with per-frame telemetry counters or
+        // high-frequency dynamic values.
+        if count > 4 && text.allSatisfy({ $0.isNumber || $0 == "." || $0 == "%" || $0 == ":" }) {
+            return false
+        }
         return true
     }
 
