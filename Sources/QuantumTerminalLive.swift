@@ -586,7 +586,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if FileManager.default.fileExists(atPath: url.path) {
             NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration()) { _, _ in }
         } else {
-            // Aerial is not installed; open the project docs for the saver instead.
+            // Aerial is not installed; open its data folder so the user can
+            // verify whether the loop movie was installed there.
             let fallback = URL(fileURLWithPath: "/Users/Shared/Aerial")
             NSWorkspace.shared.open(fallback)
         }

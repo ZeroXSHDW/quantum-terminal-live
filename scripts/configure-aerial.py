@@ -179,8 +179,14 @@ def install(movie: Path, force_reload: bool = False) -> int:
         print("       Open Aerial → Video Library → My Videos, then re-run.", file=sys.stderr)
         return 3
 
+    asset_id = asset.get("id")
+    if not asset_id:
+        print("error: Aerial indexed the movie without an id.", file=sys.stderr)
+        print("       Open Aerial → Video Library → My Videos, then re-run.", file=sys.stderr)
+        return 3
+
     entry = {
-        "videoId": asset["id"],
+        "videoId": asset_id,
         "videoName": "My Videos",
         "secondaryName": asset.get("title", destination.name),
         "duration": 30.0,
@@ -237,6 +243,9 @@ def install(movie: Path, force_reload: bool = False) -> int:
 
 
 def remove() -> int:
+    if not INDEX.exists():
+        print("no Aerial playlist index found; nothing to remove")
+        return 0
     index = read_json(INDEX, {"version": 1, "playlists": []})
     playlists = index.get("playlists", [])
     ours = [p for p in playlists if p.get("name") == PLAYLIST_NAME]

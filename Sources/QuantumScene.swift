@@ -83,6 +83,39 @@ enum QuantumScene {
         return (base + speed * half).truncatingRemainder(dividingBy: 1.0)
     }
 
+    /// Dash offset for `setLineDash` that advances exactly `cycles` full dash
+    /// pattern periods per loop. A raw `time * rate` offset skips at the seam
+    /// because the pattern period is scale-dependent; deriving the phase from
+    /// the period itself keeps dashed strokes at identical positions at t=0 and
+    /// t=loopDuration. Internal so the test target can verify the guarantee.
+    static func dashPhase(_ time: Double, period: CGFloat, cycles: Double) -> CGFloat {
+        CGFloat(time / loopDuration * cycles) * period
+    }
+
+    // MARK: - Alert schedule
+
+    /// The intrusion-alert window: active during [alertStart, alertEnd) of each
+    /// loop. Named constants so the full-screen alert, the DEFCON badge and the
+    /// tests read from one definition.
+    static let alertStart: Double = 1.7
+    static let alertEnd: Double = 3.2
+    private static let alertFadeIn: Double = 0.12
+    private static let alertFadeOut: Double = 0.35
+
+    /// Intrusion-alert envelope in [0, 1]: rises over `alertFadeIn` seconds at
+    /// the window start, holds, then falls over `alertFadeOut` seconds before
+    /// the window end; zero outside the window. Shared by the full-screen alert
+    /// and the DEFCON badge so the two can never drift apart, and periodic over
+    /// `loopDuration` by construction. Internal so the test target can verify
+    /// the window and its seam behaviour.
+    static func alertEnvelope(at rawTime: Double) -> Double {
+        let cycle = normalizedTime(rawTime)
+        guard cycle >= alertStart, cycle < alertEnd else { return 0.0 }
+        let fadeIn = min(1.0, (cycle - alertStart) / alertFadeIn)
+        let fadeOut = min(1.0, (alertEnd - cycle) / alertFadeOut)
+        return max(0.0, fadeIn * fadeOut)
+    }
+
     static func render(_ ctx: CGContext,
                        size: CGSize,
                        time rawTime: Double,
@@ -476,7 +509,9 @@ enum QuantumScene {
         ctx.strokeEllipse(in: CGRect(x: ec.x - r, y: ec.y - r, width: r * 2, height: r * 2))
         ctx.setStrokeColor(a(C.matrix, 0.05))
         ctx.setLineWidth(max(1, s * 0.0008))
-        ctx.setLineDash(phase: CGFloat(time * 4), lengths: [s * 0.004, s * 0.010])
+        // Eight full dash pattern periods per loop keeps the sweep seamless.
+        ctx.setLineDash(phase: dashPhase(time, period: s * 0.014, cycles: 8),
+                        lengths: [s * 0.004, s * 0.010])
         ctx.strokeEllipse(in: CGRect(x: ec.x - r * 1.06, y: ec.y - r * 1.06,
                                       width: r * 2.12, height: r * 2.12))
         ctx.setLineDash(phase: 0, lengths: [])
@@ -749,10 +784,12 @@ enum QuantumScene {
                                          width: r * 2, height: r * 2))
         }
 
-        // Acquisition ring.
+        // Acquisition ring. Thirteen dash pattern periods per loop keeps the
+        // rotation seamless at any scale.
         ctx.setStrokeColor(a(C.cyan, 0.105))
         ctx.setLineWidth(max(1, h * 0.0009))
-        ctx.setLineDash(phase: CGFloat(time * 10), lengths: [s * 0.005, s * 0.014])
+        ctx.setLineDash(phase: dashPhase(time, period: s * 0.019, cycles: 13),
+                        lengths: [s * 0.005, s * 0.014])
         ctx.strokeEllipse(in: CGRect(x: center.x - radius, y: center.y - radius,
                                      width: radius * 2, height: radius * 2))
         ctx.setLineDash(phase: 0, lengths: [])
@@ -971,10 +1008,12 @@ enum QuantumScene {
                                        width: dot * 6, height: dot * 6))
         }
 
-        // Slow counter-rotating dashed containment ring.
+        // Slow counter-rotating dashed containment ring. Thirty-nine dash
+        // pattern periods per loop keeps the rotation seamless at any scale.
         ctx.setStrokeColor(a(C.blue, 0.10))
         ctx.setLineWidth(max(1, h * 0.0007))
-        ctx.setLineDash(phase: CGFloat(time * 20), lengths: [s * 0.003, s * 0.010])
+        ctx.setLineDash(phase: dashPhase(time, period: s * 0.013, cycles: 39),
+                        lengths: [s * 0.003, s * 0.010])
         let r = irisR * 1.28
         ctx.strokeEllipse(in: CGRect(x: center.x - r, y: center.y - r,
                                      width: r * 2, height: r * 2))
@@ -1098,7 +1137,9 @@ enum QuantumScene {
         outerHex.closeSubpath()
         ctx.setStrokeColor(a(C.violet, 0.30))
         ctx.setLineWidth(max(1, h * 0.0010))
-        ctx.setLineDash(phase: CGFloat(time * 8), lengths: [h * 0.004, h * 0.006])
+        // Twenty dash pattern periods per loop keeps the rotation seamless.
+        ctx.setLineDash(phase: dashPhase(time, period: h * 0.010, cycles: 20),
+                        lengths: [h * 0.004, h * 0.006])
         ctx.addPath(outerHex)
         ctx.strokePath()
         ctx.setLineDash(phase: 0, lengths: [])
@@ -2033,7 +2074,9 @@ enum QuantumScene {
         let kern = micro * 0.20
 
         let level = 3 + (Int(time / 10.0) % 2)
-        let alerting = time.truncatingRemainder(dividingBy: 15.0) < 1.7
+        // Aligned with the full-screen alert via the shared envelope, so the
+        // badge flashes red exactly while the lockdown is active.
+        let alerting = alertEnvelope(at: time) > 0
 
         if phase == .text {
             if !alerting {
@@ -2081,18 +2124,18 @@ enum QuantumScene {
                                   phase: OverlayPhase) {
         let w = size.width, h = size.height
         let s = min(w, h)
-        let cycle = time.truncatingRemainder(dividingBy: 30.0)
-        guard cycle >= 1.7 && cycle < 3.2 else { return }
-        let fadeIn = min(1.0, (cycle - 1.7) / 0.12)
-        let fadeOut = min(1.0, (3.2 - cycle) / 0.35)
+        let envelope = alertEnvelope(at: time)
+        guard envelope > 0 else { return }
+        // High-frequency flicker sells the strobe; 430 is an integer number of
+        // cycles per loop, so it still wraps seamlessly.
         let flicker = 0.86 + 0.14 * sin(time * omega * 430.0)
-        let env = CGFloat(max(0.0, fadeIn * fadeOut * flicker))
+        let env = CGFloat(envelope * flicker)
         guard env > 0.01 else { return }
 
-        let second = Int(time / 15.0) % 2 == 1
-        let text = second
-            ? "!! COUNTERMEASURE ACTIVE // TRACE 10.13.37.42"
-            : "!! INTRUSION ATTEMPT // SECTOR 04 // BLOCKED"
+        // One fixed banner: the renderer is a pure function of t mod 30 (the
+        // test target asserts render(t) == render(t + loopDuration)), so no
+        // state can carry between the alert windows of successive loops.
+        let text = "!! INTRUSION ATTEMPT // SECTOR 04 // BLOCKED"
         let fontSize = s * 0.0098
         let kern = fontSize * 0.16
         let textW = textWidth(text, size: fontSize, kern: kern)
@@ -2302,6 +2345,11 @@ enum QuantumScene {
     }
 
     // MARK: - Text cache
+
+    // The caches below are mutated during rendering and are deliberately not
+    // synchronised: every render path (live overlay layers, movie frames,
+    // previews, tests, bench) drives the scene from a single thread. If a
+    // caller ever renders off-thread, fan out per-thread caches first.
 
     private struct GlyphKey: Hashable {
         let text: String

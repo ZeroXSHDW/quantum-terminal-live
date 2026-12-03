@@ -497,8 +497,9 @@ func testRenderAtAlertTime() {
         return
     }
 
-    // At t=15.0, the intrusion alert should trigger (0.5s into the 1.7s alert window)
-    let alertTime = 15.0
+    // At t=2.4 the intrusion alert is fully lit (inside the [1.7, 3.2) window
+    // of the 30 s loop, past the 0.12 s fade-in).
+    let alertTime = 2.4
     ctx.clear(CGRect(origin: .zero, size: size))
     QuantumScene.render(ctx, size: size, time: alertTime)
     guard let image = ctx.makeImage() else {
@@ -508,7 +509,7 @@ func testRenderAtAlertTime() {
     }
 
     // Verify the image was created successfully
-    check(image.width > 0 && image.height > 0, "render at t=15 should produce valid image")
+    check(image.width > 0 && image.height > 0, "render at t=2.4 should produce valid image")
 
     print("  PASSED")
 }
@@ -1160,6 +1161,128 @@ func testLensFlare() {
         }
         check(a1 == a2,
               "lens flare should be periodic over loopDuration at t=\(t)")
+    }
+
+    print("  PASSED")
+}
+
+// MARK: - Base camera bounds and periodicity
+
+func testBaseCamera() {
+    section("baseCamera() bounds and periodicity")
+
+    let loop = QuantumScene.loopDuration
+    let scales: [CGFloat] = [300, 982, 1200, 2880]
+
+    for scale in scales {
+        for t in stride(from: 0.0, to: loop, by: 0.75) {
+            let camera = QuantumScene.baseCamera(at: t, scale: scale)
+            // Breath hugs 1.0: a barely perceptible zoom, never inside-out.
+            check(camera.breath >= 0.999 && camera.breath <= 1.005,
+                  "breath out of range at t=\(t): \(camera.breath)")
+            check(camera.driftX.isFinite && camera.driftY.isFinite,
+                  "camera drift must stay finite at t=\(t)")
+            check(abs(camera.driftX) <= scale * 0.0013 + 1e-9,
+                  "driftX out of range at t=\(t): \(camera.driftX)")
+            check(abs(camera.driftY) <= scale * 0.0009 + 1e-9,
+                  "driftY out of range at t=\(t): \(camera.driftY)")
+        }
+
+        // Periodic over the loop: the desktop transform and the movie frames
+        // must agree at the seam.
+        for t in [0.0, 7.5, 12.25, 29.5] {
+            let a = QuantumScene.baseCamera(at: t, scale: scale)
+            let b = QuantumScene.baseCamera(at: t + loop, scale: scale)
+            check(a == b, "baseCamera not periodic at t=\(t) (scale \(scale))")
+        }
+    }
+
+    print("  PASSED")
+}
+
+// MARK: - Alert envelope schedule
+
+func testAlertEnvelope() {
+    section("alertEnvelope() schedule")
+
+    let loop = QuantumScene.loopDuration
+    let eps = 1e-9
+
+    // Zero outside the window (and exactly at both boundaries).
+    for t in [-31.0, -1.0, 0.0, 1.6, QuantumScene.alertEnd, 3.25, 8.0,
+              15.4, 22.0, 29.9, 30.0, 45.0] {
+        let e = QuantumScene.alertEnvelope(at: t)
+        check(e == 0.0, "alertEnvelope(\(t)) should be 0, got \(e)")
+    }
+
+    // Rises over the fade-in, holds at 1, falls over the fade-out.
+    check(QuantumScene.alertEnvelope(at: 1.7) == 0.0, "envelope at window start is 0")
+    check(abs(QuantumScene.alertEnvelope(at: 1.76) - 0.5) < eps,
+          "envelope mid fade-in should be 0.5, got \(QuantumScene.alertEnvelope(at: 1.76))")
+    for t in [1.83, 2.0, 2.4, 2.8] {
+        check(abs(QuantumScene.alertEnvelope(at: t) - 1.0) < eps,
+              "envelope should hold at 1.0 at t=\(t), got \(QuantumScene.alertEnvelope(at: t))")
+    }
+    let late = QuantumScene.alertEnvelope(at: 3.1)
+    check(late > 0.0 && late < 1.0, "envelope mid fade-out should taper, got \(late)")
+    check(abs(late - (QuantumScene.alertEnd - 3.1) / 0.35) < 1e-9,
+          "envelope fade-out slope mismatch, got \(late)")
+
+    // Bounded and smooth across a fine sweep of the whole loop.
+    var previous = -1.0
+    var rising = true
+    for step in 0...600 {
+        let t = loop * Double(step) / 600.0
+        let e = QuantumScene.alertEnvelope(at: t)
+        check(e >= 0.0 && e <= 1.0, "envelope out of [0, 1] at t=\(t): \(e)")
+        if e < previous { rising = false }
+        if !rising { check(e <= previous + eps,
+                           "envelope should be single-humped, rose again at t=\(t)") }
+        previous = e
+    }
+
+    // Periodic over the loop in both directions, and normalized input wraps.
+    for t in [1.75, 2.0, 2.4, 3.1] {
+        check(QuantumScene.alertEnvelope(at: t) == QuantumScene.alertEnvelope(at: t + loop),
+              "alertEnvelope not periodic forward at t=\(t)")
+        check(QuantumScene.alertEnvelope(at: t) == QuantumScene.alertEnvelope(at: t - 2.0 * loop),
+              "alertEnvelope not periodic backward at t=\(t)")
+    }
+    check(QuantumScene.alertEnvelope(at: 31.7) == QuantumScene.alertEnvelope(at: 1.7),
+          "alertEnvelope should read normalized time")
+
+    print("  PASSED")
+}
+
+// MARK: - Dash phase seam
+
+func testDashPhaseSeam() {
+    section("dashPhase() is periodic over loopDuration")
+
+    let loop = QuantumScene.loopDuration
+    let periods: [CGFloat] = [12.0, 15.6, 16.8, 22.8]
+    let cyclesSet: [Double] = [8, 13, 20, 39]
+
+    for period in periods {
+        for cycles in cyclesSet {
+            // Exact number of pattern periods per loop: the phase at the loop
+            // boundary is an integer multiple of the period, so the dash
+            // positions at t=0 and t=loop coincide.
+            for t in [0.0, 7.5, 15.0, 22.5] {
+                let a = QuantumScene.dashPhase(t, period: period, cycles: cycles)
+                let b = QuantumScene.dashPhase(t + loop, period: period, cycles: cycles)
+                let shift = (b - a).truncatingRemainder(dividingBy: period)
+                let gap = min(abs(shift), abs(shift - period))
+                check(gap < 1e-6,
+                      "dashPhase(period \(period), cycles \(cycles)) skips at the seam: gap \(gap)")
+            }
+            check(QuantumScene.dashPhase(0, period: period, cycles: cycles) == 0,
+                  "dashPhase at t=0 should be zero")
+            // Monotonic within the loop (constant sweep speed).
+            check(QuantumScene.dashPhase(15.0, period: period, cycles: cycles)
+                    > QuantumScene.dashPhase(5.0, period: period, cycles: cycles),
+                  "dashPhase should advance with time")
+        }
     }
 
     print("  PASSED")
