@@ -14,6 +14,36 @@ ships a seamless 30-second 8K loop.
 - Docs: Stripe setup and link wiring marked complete; documented the one
   remaining manual step (post-payment redirect to `success.html`).
 
+## [Unreleased]
+### Fixed
+- Loop-seam integrity: several animated terms advanced at fractional loop
+  rates and snapped at the 30-second wrap (near-field bokeh, depth dust,
+  digital rain columns, comets, wall tracers, far bokeh, particles, twinkles,
+  and the vault-seal readout). Wrap-around motion now runs at integer
+  traversals per loop or uses a seamless ease-out/ease-back drift; the
+  near-field bokeh also regains its scattered base positions instead of
+  starting from the left edge of the screen.
+- `QuantumScene.chrono` now normalizes synthetic time into the loop itself, so
+  direct callers get loop-consistent readings (renderers were already safe).
+- `QuantumLoopMaker` no longer silently continues when a frame cannot be
+  encoded/appended; all failures now exit non-zero with a message.
+- `RenderArtwork` / `RenderPreview` report bad arguments instead of crashing
+  on force-unwrapped parses; `IconMaker` reports directory-creation failures.
+- `QuantumCanvas.fallbackImage` rebuilt with canonical CoreGraphics APIs and
+  no force-unwraps.
+- `configure-aerial.py --remove` restores the newest playlists backup instead
+  of the oldest.
+- Live-app comment: activity reactivity now brightens the digital rain only;
+  the seamless-loop fix removes the fractional speed-up.
+
+### Changed
+- CI runs the QuantumScene unit-test suite; `make test` added (it was listed
+  in .PHONY but had no rule).
+- `Makefile` bench target no longer compiles unused QuantumArtwork.swift.
+
+## [3.1.1] — 2026-10-20
+...
+
 ## [3.1.1] — 2026-10-20
 ### Added
 - Storefront scaffold: a Matrix-themed landing page (`docs/index.html`),

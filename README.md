@@ -222,6 +222,7 @@ docs/                   design and install documentation
 ```sh
 ./scripts/build.sh        # compile the app and renderers
 ./scripts/validate.sh    # lint sources, plist, links, assets, file sizes
+./scripts/test.sh        # run the QuantumScene unit-test suite
 ./scripts/golden-test.sh # re-render idle + alert reference frames, diff against tests/
 ./scripts/make-dmg.sh    # distributable DMG with a drag-to-Applications layout
 make golden              # shortcut for the golden diff

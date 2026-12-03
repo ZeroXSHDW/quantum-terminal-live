@@ -405,8 +405,13 @@ guard CommandLine.arguments.count >= 2 else {
 }
 
 let outputDirectory = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
-try? FileManager.default.createDirectory(at: outputDirectory,
-                                         withIntermediateDirectories: true)
+do {
+    try FileManager.default.createDirectory(at: outputDirectory,
+                                            withIntermediateDirectories: true)
+} catch {
+    fputs("unable to create \(outputDirectory.path): \(error)\n", stderr)
+    exit(2)
+}
 
 let variants: [(Int, String)] = [
     (16, "icon_16x16.png"),

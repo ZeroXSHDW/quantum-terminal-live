@@ -40,6 +40,9 @@ jobs:
           test -x build/RenderFrame
           test -x build/RenderPreview
 
+      - name: Unit tests
+        run: ./scripts/test.sh
+
       # Advisory only: the runner's JPEG encoder may not be bit-identical to a
       # local Mac, so a diff here flags drift for review rather than gating CI.
       - name: Golden frames (advisory)

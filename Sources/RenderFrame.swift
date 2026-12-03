@@ -28,13 +28,25 @@ let space = CGColorSpaceCreateDeviceRGB()
 guard let ctx = CGContext(data: nil, width: width, height: height,
                           bitsPerComponent: 8, bytesPerRow: 0, space: space,
                           bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
+    fputs("cannot create bitmap context\n", stderr)
     exit(4)
 }
 QuantumScene.render(ctx, size: CGSize(width: width, height: height),
                     time: time, base: base)
-guard let image = ctx.makeImage() else { exit(5) }
+guard let image = ctx.makeImage() else {
+    fputs("cannot render frame\n", stderr)
+    exit(5)
+}
 let rep = NSBitmapImageRep(cgImage: image)
 guard let data = rep.representation(using: .jpeg,
-                                    properties: [.compressionFactor: 0.94]) else { exit(6) }
-try data.write(to: URL(fileURLWithPath: output))
+                                    properties: [.compressionFactor: 0.94]) else {
+    fputs("unable to encode \(output)\n", stderr)
+    exit(6)
+}
+do {
+    try data.write(to: URL(fileURLWithPath: output))
+} catch {
+    fputs("unable to write \(output): \(error)\n", stderr)
+    exit(7)
+}
 print("wrote \(output) at t=\(time)")

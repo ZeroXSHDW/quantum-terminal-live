@@ -17,8 +17,8 @@ enum QuantumScene {
     static let coreCenterYFactor: CGFloat = 0.555
 
     /// Live-app hint: 0 when the user has been idle, rising toward 1 right after
-    /// input. The renderer uses it to make the digital rain brighten and speed up
-    /// briefly. The movie/preview renderers leave it at 0 for determinism.
+    /// input. The renderer uses it to make the digital rain brighten briefly.
+    /// The movie/preview renderers leave it at 0 for determinism.
     static var activity: CGFloat = 0.0
 
     /// The animated overlay is split into two passes so the live app can draw
@@ -34,7 +34,6 @@ enum QuantumScene {
 
     private enum C {
         static let black = CGColor(red: 0.002, green: 0.004, blue: 0.003, alpha: 1)
-        static let deep = CGColor(red: 0.008, green: 0.035, blue: 0.020, alpha: 1)
         static let cyan = CGColor(red: 0.000, green: 1.000, blue: 0.250, alpha: 1)
         static let ice = CGColor(red: 0.820, green: 1.000, blue: 0.900, alpha: 1)
         static let blue = CGColor(red: 0.000, green: 0.550, blue: 0.300, alpha: 1)
@@ -53,11 +52,33 @@ enum QuantumScene {
     /// Normalize a raw time value to the [0, loopDuration) range.
     /// Swift's `truncatingRemainder` preserves the sign of the dividend,
     /// so negative values yield a negative remainder. Adding loopDuration
-    /// then re‑taking the remainder ensures a always-positive result,
+    /// then re‑taking the remainder ensures an always-positive result,
     /// even for the exact boundary case (e.g. rawTime == loopDuration).
-    private static func normalizedTime(_ rawTime: Double) -> Double {
+    /// Internal (not private) so the test target can verify wrapping.
+    static func normalizedTime(_ rawTime: Double) -> Double {
         (rawTime.truncatingRemainder(dividingBy: loopDuration) + loopDuration)
             .truncatingRemainder(dividingBy: loopDuration)
+    }
+
+    /// Wrap-around drift: the position advances by exactly `speed` full
+    /// traversals of the unit domain over one loop. `speed` is an `Int` so the
+    /// position is periodic over `loopDuration` by construction — a fractional
+    /// rate would snap at the loop seam. Internal so the test target can
+    /// verify the periodicity guarantee.
+    static func wrapDrift(base: Double, speed: Int, time: Double) -> Double {
+        (base + Double(speed) * time / loopDuration)
+            .truncatingRemainder(dividingBy: 1.0)
+    }
+
+    /// Sub-traversal drift that never snaps: the position eases out by `speed`
+    /// fractions of the domain over the first half of the loop and eases back
+    /// over the second half, so wrapped-time renders stay continuous at the
+    /// seam. Use this for slow scatter/dust motion whose travel distance is a
+    /// fraction of the domain. Internal so the test target can verify the
+    /// continuity guarantee.
+    static func swayDrift(base: Double, speed: Double, time: Double) -> Double {
+        let half = 0.5 - 0.5 * cos(time / loopDuration * 2.0 * .pi)
+        return (base + speed * half).truncatingRemainder(dividingBy: 1.0)
     }
 
     static func render(_ ctx: CGContext,
@@ -280,8 +301,9 @@ enum QuantumScene {
                 let fx = rand(i * 3 + 1)
                 let fy = rand(i * 7 + 2)
                 let fz = rand(i * 11 + 5)
-                let driftX = (time / loopDuration * speed + fx).truncatingRemainder(dividingBy: 1.0)
-                let driftY = (time / loopDuration * speed * 0.6 + fy).truncatingRemainder(dividingBy: 1.0)
+                // Ease out and back within the loop so the movie never snaps.
+                let driftX = swayDrift(base: fx, speed: speed, time: time)
+                let driftY = swayDrift(base: fy, speed: speed * 0.6, time: time)
                 let x = CGFloat(driftX) * w
                 let y = CGFloat(driftY) * h
                 let size = dot * (0.6 + CGFloat(fz) * 1.4)
@@ -290,30 +312,34 @@ enum QuantumScene {
         }
     }
 
-    /// A faint curtain of Matrix-style digital rain filling the void behind the
+    /// Faint curtain of Matrix-style digital rain filling the void behind the
     /// vault. Two parallax layers — a tall, faint far field and a short, brighter
-    /// near field — reinforce the depth. Glyphs only, fully periodic over the loop.
+    /// near field — reinforce the depth. Glyphs only; columns fall at integer
+    /// screen-traversals per loop so the movie wraps without a jump.
     private static func drawMatrixRain(_ ctx: CGContext, size: CGSize, time: Double) {
         let w = size.width, h = size.height
         let s = min(w, h)
         let activity = QuantumScene.activity
-        let layers: [(cols: Int, font: CGFloat, trail: Int, speed: Double, headAlpha: CGFloat)] = [
-            (22, s * 0.0062, 4, 0.75, 0.46),
-            (6, s * 0.0102, 3, 1.25, 0.60)
+        let layers: [(cols: Int, font: CGFloat, trail: Int, speed: Int, headAlpha: CGFloat)] = [
+            (22, s * 0.0062, 4, 1, 0.46),
+            (6, s * 0.0102, 3, 2, 0.60)
         ]
 
         for (cols, fontSize, trailCount, speedBase, headAlpha) in layers {
             let colW = w / CGFloat(cols)
             let rowStep = fontSize * 1.16
             let advance = textWidth("0", size: fontSize, kern: 0)
-            let boost = 1.0 + activity * 0.7
             for c in 0..<cols {
                 let x = colW * (CGFloat(c) + 0.5)
-                let speed = speedBase * boost * (0.55 + 0.45 * rand(c * 17 + 3))
+                // Integer speeds (plus a per-column ±1 offset for variety) keep
+                // the fall exactly periodic over the loop; brightness still
+                // reacts to input activity.
+                let speed = speedBase + (c % 2)
                 let phase = rand(c * 29 + 7)
-                let p = (time / loopDuration * speed + phase).truncatingRemainder(dividingBy: 1.0)
+                let p = wrapDrift(base: phase, speed: speed, time: time)
                 let headY = h * (1.06 - CGFloat(p))
-                let headIndex = (Int(time / loopDuration * 46.0) + c * 5) % matrixGlyphs.count
+                let headIndex = (Int(time / loopDuration * Double(matrixGlyphs.count))
+                                 + c * 5) % matrixGlyphs.count
                 let headAlphaBoost = headAlpha * (1.0 + activity * 0.4)
 
                 let head = String(matrixGlyphs[headIndex])
@@ -344,7 +370,9 @@ enum QuantumScene {
             let fy = rand(i * 59 + 4)
             let x = CGFloat(fx) * w
             let y = CGFloat(fy) * h
-            let tw = 0.5 + 0.5 * sin(time * omega * (3.0 + rand(i * 71) * 5.0) + rand(i * 61) * 6.28)
+            // Integer cycle count per loop keeps the twinkle seamless.
+            let cycles = 3 + Int(rand(i * 71) * 5.0)
+            let tw = 0.5 + 0.5 * sin(time * omega * Double(cycles) + rand(i * 61) * 6.28)
             let r = s * (0.0008 + 0.0012 * rand(i * 67))
             ctx.setFillColor(a(C.matrix, CGFloat(0.02 + 0.10 * tw)))
             ctx.fill(CGRect(x: x, y: y, width: r * 2, height: r * 2))
@@ -353,15 +381,15 @@ enum QuantumScene {
 
     /// Near-field bokeh: a few large, faint green discs drifting in front of the
     /// vault (but behind the HUD text), so the camera feels suspended in the void.
+    /// The drift eases out and back within the loop, so wrapped-time renders
+    /// never snap at the seam.
     private static func drawBokeh(_ ctx: CGContext, size: CGSize, time: Double) {
         let w = size.width, h = size.height
         let s = min(w, h)
         for i in 0..<9 {
-            let fx = rand(i * 31 + 1)
-            let fy = rand(i * 37 + 2)
             let fz = rand(i * 41 + 3)
-            let px = (fx + (time / loopDuration) * (0.03 + 0.02 * fz)).truncatingRemainder(dividingBy: 1.0)
-            let py = (fy + (time / loopDuration) * (0.02 + 0.015 * fz)).truncatingRemainder(dividingBy: 1.0)
+            let px = swayDrift(base: rand(i * 31 + 1), speed: 0.03 + 0.02 * fz, time: time)
+            let py = swayDrift(base: rand(i * 37 + 2), speed: 0.02 + 0.015 * fz, time: time)
             let x = CGFloat(px) * w
             let y = CGFloat(py) * h
             let r = s * (0.035 + 0.030 * fz)
@@ -394,15 +422,18 @@ enum QuantumScene {
 
     /// Near-field bokeh: a few large, bright green discs in the foreground,
     /// pulsing with activity-driven parallax so the camera feels immediately
-    /// present in the void.
+    /// present in the void. Positions ease out and back within the loop so
+    /// wrapped-time renders (the movie/preview) never snap at the seam.
     private static func drawNearBokeh(_ ctx: CGContext, size: CGSize,
                                       time: Double, activity: CGFloat) {
-        let s = min(size.width, size.height)
+        let w = size.width, h = size.height
+        let s = min(w, h)
         for i in 0..<9 {
-            let fx = (time / loopDuration * rand(i * 53)).truncatingRemainder(dividingBy: 1.0)
-            let fy = rand(i * 31 + 7)
-            let x = CGFloat(fx) * s
-            let y = CGFloat(fy) * s
+            let fz = rand(i * 41 + 3)
+            let px = swayDrift(base: rand(i * 53), speed: 0.03 + 0.02 * fz, time: time)
+            let py = swayDrift(base: rand(i * 31 + 7), speed: 0.02 + 0.015 * fz, time: time)
+            let x = CGFloat(px) * w
+            let y = CGFloat(py) * h
             let r = s * (0.018 + 0.042 * activity)
             // Activity-driven brightness: surges up to ~0.18 when active
             let alpha = min(0.19, 0.04 + activity * 0.12)
@@ -638,8 +669,8 @@ enum QuantumScene {
         ctx.saveGState()
         ctx.setBlendMode(.screen)
         for i in 0..<count {
-            let p = ((time / loopDuration * 2.5 + rand(i * 11 + 5))
-                .truncatingRemainder(dividingBy: 1.0))
+            // Two traversals per loop (integer rate) so the wrap is seamless.
+            let p = wrapDrift(base: rand(i * 11 + 5), speed: 2, time: time)
             // Travel left-to-right across the middle band, wrapping at the seam.
             let x = w * (-0.12 + p * 1.24)
             let y = h * (0.50 + rand(i * 29) * 0.12)
@@ -663,9 +694,9 @@ enum QuantumScene {
         let w = size.width, h = size.height
         let s = min(w, h)
         for i in 0..<3 {
-            let speed = 0.5 + 0.25 * rand(i * 19 + 2)
+            // One traversal per loop (integer rate) so the wrap is seamless.
             let phase = rand(i * 23 + 4)
-            let p = (time / loopDuration * speed + phase).truncatingRemainder(dividingBy: 1.0)
+            let p = wrapDrift(base: phase, speed: 1, time: time)
             let headX = CGFloat(p) * (w + s * 0.4) - s * 0.2
             let headY = h * (0.22 + 0.52 * rand(i * 5 + 1))
             for k in 0..<5 {
@@ -1212,10 +1243,10 @@ enum QuantumScene {
             let bx = (sin(seed * 12.9898) * 43758.5453).truncatingRemainder(dividingBy: 1.0)
             let by = (sin(seed * 78.233) * 12345.6789).truncatingRemainder(dividingBy: 1.0)
             let baseX = CGFloat(abs(bx))
-            let baseY = CGFloat(abs(by))
+            let baseY = abs(by)
             let speed = 0.006 + Double(i % 7) * 0.002
-            let y = CGFloat((Double(baseY) + phase * speed)
-                .truncatingRemainder(dividingBy: 1.0)) * h
+            // Ease out and back within the loop so the movie never snaps.
+            let y = CGFloat(swayDrift(base: baseY, speed: speed, time: time)) * h
             let x = baseX * w + CGFloat(sin(time * omega + seed)) * s * 0.006
             let r = s * (0.0005 + CGFloat(i % 4) * 0.00035)
             let alpha = CGFloat(0.04 + 0.09 * ((sin(time * omega * 2.0 + seed) + 1.0) * 0.5))
@@ -1305,10 +1336,12 @@ enum QuantumScene {
     /// reference advancing with the loop, so renders stay deterministic.
     /// Always renders in UTC so the output is identical regardless of the
     /// user's timezone (previously used Calendar.current, which broke the
-    /// deterministic loop when a wall clock was supplied). Internal so the
-    /// test target can verify determinism.
+    /// deterministic loop when a wall clock was supplied). Synthetic time is
+    /// normalized into the loop first, so direct callers passing unbounded
+    /// time get loop-consistent readings. Internal so the test target can
+    /// verify determinism.
     static func chrono(_ wallClock: Date?, time: Double) -> Chrono {
-        let date = wallClock ?? Date(timeIntervalSince1970: 1_792_471_020 + time)
+        let date = wallClock ?? Date(timeIntervalSince1970: 1_792_471_020 + normalizedTime(time))
         let calendar = utcCalendar
         let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute, .second, .weekday],
                                             from: date)
@@ -1475,7 +1508,9 @@ enum QuantumScene {
         let uptime = Int(time)
         let uptimeText = String(format: "%02d:%02d:%02d",
                                 uptime / 3600, (uptime % 3600) / 60, uptime % 60)
-        let seal = 0.5 + 0.5 * sin(time * omega * 0.5 + 0.3)
+        // One full seal cycle per loop (an integer multiple of omega) so the
+        // percentage and its fill bar wrap seamlessly.
+        let seal = 0.5 + 0.5 * sin(time * omega + 0.3)
         let sealPct = Int(seal * 100)
 
         ctx.saveGState()
@@ -1636,7 +1671,9 @@ enum QuantumScene {
                     for row in 0..<7 {
                         let y = headY + CGFloat(row) * rowStep
                         if y > wallRect.maxY { continue }
-                        let index = (Int(time / loopDuration * 48.0)
+                        // Three glyph rotations per loop: an exact multiple of
+                        // the alphabet size, so the wrap is seamless.
+                        let index = (Int(time / loopDuration * Double(rainGlyphs.count * 3))
                             + row * 3 + col * 5 + wallIndex * 7) % rainGlyphs.count
                         let glyph = String(rainGlyphs[index])
                         let alpha: CGFloat = row == 0 ? 0.60

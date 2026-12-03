@@ -78,14 +78,20 @@ for index in 0..<frameCount {
     while !input.isReadyForMoreMediaData {
         Thread.sleep(forTimeInterval: 0.002)
     }
-    guard let pool = adaptor.pixelBufferPool else { exit(5) }
+    guard let pool = adaptor.pixelBufferPool else {
+        fputs("error: pixel buffer pool unavailable at frame \(index)\n", stderr)
+        exit(5)
+    }
     var pixelBuffer: CVPixelBuffer?
-    CVPixelBufferPoolCreatePixelBuffer(nil, pool, &pixelBuffer)
-    guard let pixelBuffer else { exit(6) }
+    guard CVPixelBufferPoolCreatePixelBuffer(nil, pool, &pixelBuffer) == kCVReturnSuccess,
+          let pixelBuffer else {
+        fputs("error: could not create pixel buffer for frame \(index)\n", stderr)
+        exit(6)
+    }
     CVPixelBufferLockBaseAddress(pixelBuffer, [])
     defer { CVPixelBufferUnlockBaseAddress(pixelBuffer, []) }
 
-    let context = CGContext(
+    guard let context = CGContext(
         data: CVPixelBufferGetBaseAddress(pixelBuffer),
         width: width,
         height: height,
@@ -93,12 +99,19 @@ for index in 0..<frameCount {
         bytesPerRow: CVPixelBufferGetBytesPerRow(pixelBuffer),
         space: colorSpace,
         bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
-    )!
+    ) else {
+        fputs("error: could not create bitmap context for frame \(index)\n", stderr)
+        exit(6)
+    }
     let time = Double(index) / Double(fps)
     QuantumScene.render(context, size: canvasSize, time: time, base: sourceCG)
 
     let presentationTime = CMTimeMultiply(frameDuration, multiplier: Int32(index))
-    adaptor.append(pixelBuffer, withPresentationTime: presentationTime)
+    guard adaptor.append(pixelBuffer, withPresentationTime: presentationTime) else {
+        fputs("error: could not append frame \(index): "
+              + (writer.error?.localizedDescription ?? "unknown error") + "\n", stderr)
+        exit(7)
+    }
 }
 
 input.markAsFinished()
@@ -108,6 +121,6 @@ writer.finishWriting { group.leave() }
 group.wait()
 if writer.status != .completed {
     fputs("Video write failed: \(writer.error?.localizedDescription ?? "unknown error")\n", stderr)
-    exit(7)
+    exit(8)
 }
 print(outputURL.path)

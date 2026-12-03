@@ -77,34 +77,34 @@ final class QuantumCanvas: NSView {
     /// A dark-green solid used when the bundled master is missing, so the
     /// wallpaper never hard-crashes on a broken install.
     private static func fallbackImage() -> CGImage {
-        let width = 8, height = 8
         let space = CGColorSpaceCreateDeviceRGB()
         let color = CGColor(red: 0.0, green: 0.06, blue: 0.02, alpha: 1.0)
-        
-        // Try to create the standard context first.
-        guard let ctx = CGContext(data: nil, width: width, height: height,
-                                  bitsPerComponent: 8, bytesPerRow: 0, space: space,
-                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
-            // Truly nothing to render: create the smallest viable context.
-            let tiny = CGContext(data: nil, width: 1, height: 1, bitsPerComponent: 8,
-                                 bytesPerRow: 4, space: space,
-                                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
-            tiny?.setFillColor(color)
-            tiny?.fill(CGRect(x: 0, y: 0, width: 1, height: 1))
-            // If even this fails, the system will crash with a clear error rather than
-            // silently producing corrupted output.
-            return tiny?.makeImage() ?? CGImage(
-                colorSpace: space,
-                width: 1, height: 1,
-                bitsPerComponent: 8,
-                bytesPerRow: 4,
-                hasAlpha: true,
-                shouldFixCMYKToRGB: false
-            )!
+
+        // An 8×8 solid is the cheapest viable backing store; the layer
+        // aspect-fills it across the screen anyway.
+        if let ctx = CGContext(data: nil, width: 8, height: 8,
+                               bitsPerComponent: 8, bytesPerRow: 0, space: space,
+                               bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) {
+            ctx.setFillColor(color)
+            ctx.fill(CGRect(x: 0, y: 0, width: 8, height: 8))
+            if let image = ctx.makeImage() { return image }
         }
-        ctx.setFillColor(color)
-        ctx.fill(CGRect(x: 0, y: 0, width: width, height: height))
-        return ctx.makeImage()!
+
+        // Last resort: a literal 1×1 RGBA pixel built without a context. The
+        // components match the dark green above (r, g, b, a).
+        let pixel: [UInt8] = [0, 15, 5, 255]
+        if let provider = CGDataProvider(data: Data(pixel) as CFData),
+           let image = CGImage(width: 1, height: 1,
+                               bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: 4,
+                               space: space,
+                               bitmapInfo: CGBitmapInfo(
+                                   rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+                               provider: provider, decode: nil,
+                               shouldInterpolate: false, intent: .defaultIntent) {
+            return image
+        }
+        // Nothing could be created; fail loudly rather than render garbage.
+        fatalError("QuantumCanvas: unable to create a fallback image")
     }
 
     private func setupLayers() {
@@ -268,7 +268,7 @@ final class QuantumCanvas: NSView {
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var windows: [NSWindow] = []
-    private var imageURL: URL!
+    private var imageURL: URL?
     private var screenObserver: NSObjectProtocol?
     private var sleepObserver: NSObjectProtocol?
     private var wakeObserver: NSObjectProtocol?
@@ -337,7 +337,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func installWindows() {
-        guard imageURL != nil else { return }
+        guard let imageURL else { return }
         for window in windows {
             window.orderOut(nil)
         }

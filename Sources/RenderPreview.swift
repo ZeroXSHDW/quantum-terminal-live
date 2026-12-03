@@ -16,11 +16,14 @@ guard CommandLine.arguments.count >= 8 else {
 }
 let input = CommandLine.arguments[1]
 let output = CommandLine.arguments[2]
-let width = Int(CommandLine.arguments[3])!
-let height = Int(CommandLine.arguments[4])!
-let startTime = Double(CommandLine.arguments[5])!
-let duration = Double(CommandLine.arguments[6])!
-let fps = Double(CommandLine.arguments[7])!
+guard let width = Int(CommandLine.arguments[3]),
+      let height = Int(CommandLine.arguments[4]),
+      let startTime = Double(CommandLine.arguments[5]),
+      let duration = Double(CommandLine.arguments[6]),
+      let fps = Double(CommandLine.arguments[7]) else {
+    fputs("invalid dimensions/duration/fps\n", stderr)
+    exit(2)
+}
 
 guard width > 0, height > 0, duration > 0, fps > 0 else {
     fputs("invalid dimensions/duration/fps\n", stderr)
@@ -55,11 +58,15 @@ for i in 0..<frameCount {
     guard let ctx = CGContext(data: nil, width: width, height: height,
                               bitsPerComponent: 8, bytesPerRow: 0, space: space,
                               bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
+        fputs("cannot create bitmap context for frame \(i)\n", stderr)
         exit(5)
     }
     QuantumScene.render(ctx, size: CGSize(width: width, height: height),
                         time: t, base: base)
-    guard let image = ctx.makeImage() else { exit(6) }
+    guard let image = ctx.makeImage() else {
+        fputs("cannot render frame \(i)\n", stderr)
+        exit(6)
+    }
     CGImageDestinationAddImage(dest, image, [
         kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFDelayTime: frameDelay]
     ] as CFDictionary)

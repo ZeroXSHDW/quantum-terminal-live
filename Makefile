@@ -21,6 +21,9 @@ uninstall:
 validate:
 	./scripts/validate.sh
 
+test:
+	./scripts/test.sh
+
 golden:
 	./scripts/golden-test.sh
 
@@ -37,7 +40,7 @@ live:
 bench:
 	swiftc -O -target "$$(uname -m)-apple-macosx14.0" \
 		-module-cache-path build/.module-cache \
-		Sources/QuantumArtwork.swift Sources/QuantumScene.swift tools/Bench/main.swift \
+		Sources/QuantumScene.swift tools/Bench/main.swift \
 		-o build/BenchScene \
 		-framework AppKit -framework QuartzCore -framework CoreGraphics
 	./build/BenchScene

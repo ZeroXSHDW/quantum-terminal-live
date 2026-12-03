@@ -190,6 +190,130 @@ func testTextWidthLogic() {
     print("  PASSED")
 }
 
+// MARK: - normalizedTime() wrapping
+
+func testNormalizedTimeWrapping() {
+    section("normalizedTime() wraps into [0, loopDuration)")
+
+    let loop = QuantumScene.loopDuration
+
+    // Exact boundaries and negatives must land in [0, loopDuration).
+    for t in [-90.0, -31.0, -30.0, -0.001, 0.0, 0.001,
+              29.999, 30.0, 30.001, 300.0, 12345.6789] {
+        let n = QuantumScene.normalizedTime(t)
+        check(n >= 0.0 && n < loop,
+              "normalizedTime(\(t)) should be in [0, loop), got \(n)")
+    }
+    check(QuantumScene.normalizedTime(0.0) == 0.0, "normalizedTime(0) == 0")
+    check(QuantumScene.normalizedTime(loop) == 0.0, "normalizedTime(loop) == 0")
+    check(QuantumScene.normalizedTime(-loop) == 0.0, "normalizedTime(-loop) == 0")
+    check(QuantumScene.normalizedTime(31.5) == 1.5,
+          "normalizedTime(31.5) == 1.5, got \(QuantumScene.normalizedTime(31.5))")
+    check(abs(QuantumScene.normalizedTime(-0.25) - (loop - 0.25)) < 1e-9,
+          "normalizedTime(-0.25) should wrap to loop - 0.25")
+
+    print("  PASSED")
+}
+
+// MARK: - wrapDrift() loop periodicity
+
+func testWrapDriftPeriodicity() {
+    section("wrapDrift() is exactly periodic over loopDuration")
+
+    let loop = QuantumScene.loopDuration
+    let eps = 1e-9
+
+    for base in [0.0, 0.13, 0.5, 0.987] {
+        for speed in [-3, -1, 1, 2, 5] {
+            // Periodicity: any full loop shifts the position by exactly
+            // `speed` traversals of the unit domain — a no-op modulo 1.
+            for t in [0.0, 0.25, 7.3, 15.0, 22.7, 29.5] {
+                let a = QuantumScene.wrapDrift(base: base, speed: speed, time: t)
+                let b = QuantumScene.wrapDrift(base: base, speed: speed, time: t + loop)
+                let c = QuantumScene.wrapDrift(base: base, speed: speed, time: t - 2.0 * loop)
+                check(abs(a - b) < eps,
+                      "wrapDrift(base: \(base), speed: \(speed)) not periodic forward at t=\(t): \(a) vs \(b)")
+                check(abs(a - c) < eps,
+                      "wrapDrift(base: \(base), speed: \(speed)) not periodic backward at t=\(t): \(a) vs \(c)")
+                check(a >= 0.0 && a < 1.0, "wrapDrift should stay in [0, 1), got \(a)")
+            }
+
+            // Seam continuity: one frame before the wrap, the position is
+            // within one frame of motion of the position at t=0.
+            let frame = 1.0 / 30.0
+            let near = QuantumScene.wrapDrift(base: base, speed: speed, time: loop - frame)
+            let atZero = QuantumScene.wrapDrift(base: base, speed: speed, time: 0.0)
+            let motion = Double(speed) * frame / loop + eps
+            let gap = min(abs(near - atZero), 1.0 - abs(near - atZero))
+            check(gap <= motion,
+                  "wrapDrift seam discontinuity for speed \(speed): \(gap) > \(motion)")
+        }
+    }
+
+    print("  PASSED")
+}
+
+// MARK: - swayDrift() seam continuity
+
+func testSwayDriftSeamContinuity() {
+    section("swayDrift() eases out and back within the loop")
+
+    let loop = QuantumScene.loopDuration
+    let eps = 1e-9
+
+    for base in [0.0, 0.2, 0.75] {
+        for speed in [0.016, 0.55, 1.0] {
+            let atStart = QuantumScene.swayDrift(base: base, speed: speed, time: 0.0)
+            let atEnd = QuantumScene.swayDrift(base: base, speed: speed, time: loop)
+            check(abs(atStart - base) < eps, "swayDrift(t=0) should equal base")
+            check(abs(atEnd - base) < eps, "swayDrift(t=loop) should equal base (seam-safe)")
+
+            // Half the loop: full excursion of `speed`.
+            let mid = QuantumScene.swayDrift(base: base, speed: speed, time: loop / 2.0)
+            check(abs(mid - base - speed) < eps,
+                  "swayDrift midpoint should be base + speed, got \(mid - base)")
+
+            // Continuity across the seam: one frame before the wrap is within
+            // one frame of easing of the value at t=0.
+            let frame = 1.0 / 30.0
+            let near = QuantumScene.swayDrift(base: base, speed: speed, time: loop - frame)
+            let gap = abs(near - base)
+            check(gap <= speed * (1.0 - cos(2.0 * .pi * frame / loop)) / 2.0 + eps,
+                  "swayDrift seam discontinuity for speed \(speed): \(gap)")
+
+            // Range: never leaves [base, base + speed] (mod 1).
+            for step in 0...60 {
+                let t = loop * Double(step) / 60.0
+                let v = QuantumScene.swayDrift(base: base, speed: speed, time: t)
+                check(v >= 0.0 && v < 1.0, "swayDrift should stay in [0, 1), got \(v)")
+            }
+        }
+    }
+
+    print("  PASSED")
+}
+
+// MARK: - chrono() normalization
+
+func testChronoNormalization() {
+    section("chrono() normalizes synthetic time into the loop")
+
+    let loop = QuantumScene.loopDuration
+
+    // Negative and out-of-loop synthetic times read the same instant as their
+    // in-loop equivalent.
+    for t in [-30.0, -7.5, 0.0, 7.5, 30.0, 37.5, 315.0] {
+        let wrapped = QuantumScene.chrono(nil, time: t)
+        let expected = QuantumScene.chrono(nil, time: QuantumScene.normalizedTime(t))
+        check(wrapped == expected,
+              "chrono(nil, \(t)) should equal chrono(nil, \(QuantumScene.normalizedTime(t)))")
+    }
+    check(QuantumScene.chrono(nil, time: -loop) == QuantumScene.chrono(nil, time: 0),
+          "chrono(nil, -loop) should equal chrono(nil, 0)")
+
+    print("  PASSED")
+}
+
 // MARK: - Renderer smoke test (both overlay phases)
 
 func testRenderSmoke() {
@@ -631,6 +755,10 @@ testChronoEdgeCases()
 testChronoLargeTimes()
 testChronoNanosecondPrecision()
 testChronoNegativeTimes()
+testChronoNormalization()
+testNormalizedTimeWrapping()
+testWrapDriftPeriodicity()
+testSwayDriftSeamContinuity()
 testOverlayScaleLogic()
 testTextWidthLogic()
 testRenderSmoke()

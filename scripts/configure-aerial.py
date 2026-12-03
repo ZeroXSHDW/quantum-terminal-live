@@ -249,7 +249,7 @@ def remove() -> int:
 
     backups = sorted(BASE.glob("playlists.json.qtl-backup-*"))
     if backups:
-        shutil.copy2(backups[0], PLAYLISTS)
+        shutil.copy2(backups[-1], PLAYLISTS)  # newest backup instead of oldest
         print(f"restored: {backups[0].name}")
     bump_control()
     return 0
