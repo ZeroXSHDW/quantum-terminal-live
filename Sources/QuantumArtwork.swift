@@ -71,7 +71,7 @@ enum QuantumArtwork {
         drawPylons(ctx, w: w, h: h, s: s)
         drawPlatform(ctx, w: w, h: h, s: s, center: center)
         drawIris(ctx, w: w, h: h, s: s, center: center, radius: irisR)
-        drawVaultEtching(ctx, w: w, h: h, s: s, center: center, radius: irisR)
+        drawVaultEtching(ctx, center: center, radius: irisR)
         drawAtmosphere(ctx, w: w, h: h, s: s, center: center, horizon: horizon)
         drawVignette(ctx, w: w, h: h, s: s, center: center)
 
@@ -666,8 +666,6 @@ enum QuantumArtwork {
                            CGPoint(x: w * 0.880, y: h * 0.705),
                            CGPoint(x: w * 0.942, y: h * 0.685)],
                   lightX: 0.888, alpha: 0.46, leds: 16)
-
-        _ = s
     }
 
     private static func drawPylon(_ ctx: CGContext, w: CGFloat, h: CGFloat, s: CGFloat,
@@ -1483,7 +1481,7 @@ enum QuantumArtwork {
 
     // MARK: - Vault etching
 
-    private static func drawVaultEtching(_ ctx: CGContext, w: CGFloat, h: CGFloat, s: CGFloat,
+    private static func drawVaultEtching(_ ctx: CGContext,
                                          center: CGPoint, radius R: CGFloat) {
         ctx.saveGState()
         ctx.setBlendMode(.screen)
@@ -1525,9 +1523,6 @@ enum QuantumArtwork {
         }
 
         ctx.restoreGState()
-        _ = w
-        _ = h
-        _ = s
     }
 
     // MARK: - Atmosphere / vignette
@@ -1583,7 +1578,6 @@ enum QuantumArtwork {
                                        endCenter: c, endRadius: s * 0.42, options: [])
             }
         }
-        _ = h
         ctx.restoreGState()
     }
 }

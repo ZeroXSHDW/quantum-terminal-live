@@ -109,14 +109,12 @@ enum QuantumScene {
             ctx.fill(CGRect(origin: .zero, size: size))
 
             // Base environment with a barely perceptible camera breath and drift.
-            let breath = 1.002 + 0.003 * CGFloat(cos(t * omega))
-            let scale = max(w / CGFloat(base.width), h / CGFloat(base.height)) * breath
+            let camera = baseCamera(at: t, scale: s)
+            let scale = max(w / CGFloat(base.width), h / CGFloat(base.height)) * camera.breath
             let drawW = CGFloat(base.width) * scale
             let drawH = CGFloat(base.height) * scale
-            let driftX = CGFloat(sin(t * omega)) * s * 0.0013
-            let driftY = CGFloat(cos(t * omega)) * s * 0.0009
-            ctx.draw(base, in: CGRect(x: (w - drawW) * 0.5 + driftX,
-                                      y: (h - drawH) * 0.5 + driftY,
+            ctx.draw(base, in: CGRect(x: (w - drawW) * 0.5 + camera.driftX,
+                                      y: (h - drawH) * 0.5 + camera.driftY,
                                       width: drawW,
                                       height: drawH))
         }
@@ -172,6 +170,20 @@ enum QuantumScene {
         let points = max(1.0, size.width * size.height)
         let ideal = sqrt(3_300_000.0 / points)
         return min(backingScale, max(1.0, ideal))
+    }
+
+    // MARK: - Base camera
+
+    /// Shared camera motion for the static master: a barely perceptible breath
+    /// and drift, periodic over loopDuration. Both the live layer transform
+    /// (`QuantumCanvas`) and the movie/preview base draw (`render`) use this,
+    /// so the two can never drift apart. `time` must already be normalized.
+    static func baseCamera(at time: Double, scale: CGFloat)
+        -> (breath: CGFloat, driftX: CGFloat, driftY: CGFloat) {
+        let phase = time * omega
+        return (1.002 + 0.003 * CGFloat(cos(phase)),
+                CGFloat(sin(phase)) * scale * 0.0013,
+                CGFloat(cos(phase)) * scale * 0.0009)
     }
 
     // MARK: - Overlay phase
@@ -1342,31 +1354,32 @@ enum QuantumScene {
 
     private static let weekdayNames = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"]
 
-    /// Live layer: the real local clock. Loop maker / preview: a fixed UTC
-    /// reference advancing with the loop, so renders stay deterministic.
-    /// Always renders in UTC so the output is identical regardless of the
-    /// user's timezone (previously used Calendar.current, which broke the
-    /// deterministic loop when a wall clock was supplied). Synthetic time is
-    /// normalized into the loop first, so direct callers passing unbounded
-    /// time get loop-consistent readings. Internal so the test target can
-    /// verify determinism.
+    /// Live layer: the real wall clock, presented in the user's local time
+    /// zone with an explicit UTC offset. Loop maker / preview / tests pass no
+    /// date and get a fixed UTC reference that advances with the loop, so
+    /// renders stay deterministic and the 30-second movie wraps seamlessly.
+    /// Synthetic time is normalized into the loop first, so direct callers
+    /// passing unbounded time get loop-consistent readings. Internal so the
+    /// test target can verify determinism.
     static func chrono(_ wallClock: Date?, time: Double) -> Chrono {
-        let loopTime = normalizedTime(time)
-        // Use a fixed UTC epoch that maps to the synthetic loop origin.
-        // The Date is constructed so that its UTC components match the
-        // normalized loop time offset from the project epoch (1792471020 = 2026-06-22).
-        let baseDate = Date(timeIntervalSince1970: 1_792_471_020 + loopTime)
-        let calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let calendar: Calendar
+        let baseDate: Date
+        if let wallClock {
+            baseDate = wallClock
+            calendar = Calendar.current
+        } else {
+            // Use a fixed UTC epoch that maps to the synthetic loop origin,
+            // so the components match the normalized loop-time offset.
+            baseDate = Date(timeIntervalSince1970: 1_792_471_020 + normalizedTime(time))
+            calendar = utcCalendar
+        }
         let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute, .second, .weekday],
                                             from: baseDate)
-        
+
         let ts = baseDate.timeIntervalSince1970
         let fraction = ts.truncatingRemainder(dividingBy: 1)
-        
-        // TimeZone at 0 offset, so zone is always "UTC".
-        let zone = "UTC"
-        
+        let zone = zoneLabel(calendar.timeZone, at: baseDate)
+
         let weekday = weekdayNames[max(0, min(6, (parts.weekday ?? 1) - 1))]
         let second = parts.second ?? 0
         let hour = parts.hour ?? 0
@@ -1390,6 +1403,16 @@ enum QuantumScene {
             fraction: fraction,
             colonAlpha: fraction < 0.52 ? 1.0 : 0.18
         )
+    }
+
+    /// "UTC" at zero offset, otherwise an explicit offset such as "UTC+02:00"
+    /// (negative zones collapse to "UTC-…" so the label always parses).
+    private static func zoneLabel(_ timeZone: TimeZone, at date: Date) -> String {
+        let offset = timeZone.secondsFromGMT(for: date)
+        guard offset != 0 else { return "UTC" }
+        let sign = offset < 0 ? "-" : "+"
+        let total = abs(offset)
+        return String(format: "UTC%@%02d:%02d", sign, total / 3600, (total % 3600) / 60)
     }
 
     private static func drawChrono(_ ctx: CGContext, size: CGSize, time: Double,
@@ -1999,7 +2022,9 @@ enum QuantumScene {
 
     // MARK: - Threat badge
 
-    private static func drawThreatBadge(_ ctx: CGContext, size: CGSize, time: Double,
+    /// Internal (not private) so the test target can drive both phases
+    /// directly and verify loop periodicity.
+    static func drawThreatBadge(_ ctx: CGContext, size: CGSize, time: Double,
                                         phase: OverlayPhase) {
         let w = size.width, h = size.height
         let s = min(w, h)

@@ -433,6 +433,11 @@ for (pixelSize, name) in variants {
         fputs("unable to encode \(name)\n", stderr)
         exit(3)
     }
-    try data.write(to: outputDirectory.appendingPathComponent(name))
+    do {
+        try data.write(to: outputDirectory.appendingPathComponent(name))
+    } catch {
+        fputs("unable to write \(name): \(error)\n", stderr)
+        exit(4)
+    }
 }
 print("wrote \(variants.count) icon variants to \(outputDirectory.path)")

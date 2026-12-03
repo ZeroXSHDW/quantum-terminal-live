@@ -75,7 +75,14 @@ let frameDuration = CMTime(value: 1, timescale: fps)
 let canvasSize = CGSize(width: CGFloat(width), height: CGFloat(height))
 
 for index in 0..<frameCount {
+    // A failed writer never reports readiness again; bail out instead of
+    // spinning forever.
     while !input.isReadyForMoreMediaData {
+        if writer.status == .failed {
+            fputs("error: writer failed while waiting for frame \(index): "
+                  + (writer.error?.localizedDescription ?? "unknown error") + "\n", stderr)
+            exit(8)
+        }
         Thread.sleep(forTimeInterval: 0.002)
     }
     guard let pool = adaptor.pixelBufferPool else {

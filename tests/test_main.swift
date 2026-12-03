@@ -67,13 +67,51 @@ func testChronoDeterminism() {
         check(chrono == again, "chrono(t=\(t)) should be deterministic")
     }
 
-    // Fixed wall clock must yield the identical reading as synthetic time at
-    // the same instant (chrono always renders in UTC).
+    // Wall-clock input is covered by testChronoWallClock() below; the synthetic
+    // path must stay the deterministic UTC reference.
+    check(QuantumScene.chrono(nil, time: 7.5) == QuantumScene.chrono(nil, time: 7.5),
+          "synthetic chrono should be stable across calls")
+
+    print("  PASSED")
+}
+
+// MARK: - chrono() honors a real wall clock
+
+func testChronoWallClock() {
+    section("chrono() honors a real wall clock")
+
+    // The synthetic epoch is minute-aligned, so the second field of this
+    // instant is timezone-independent and safe to assert on any machine.
     let date = Date(timeIntervalSince1970: 1_792_471_020 + 7.5)
-    let fromClock = QuantumScene.chrono(date, time: 0)
-    let fromSynthetic = QuantumScene.chrono(nil, time: 7.5)
-    check(fromClock == fromSynthetic,
-          "fixed wallClock should match synthetic time at the same instant")
+    let reading = QuantumScene.chrono(date, time: 0)
+
+    check(reading.second == 7,
+          "wall-clock second should be 7 (timezone-independent), got \(reading.second)")
+    check(reading.secondsOfDay % 60 == 7,
+          "secondsOfDay should agree with the second field, got \(reading.secondsOfDay)")
+    check(abs(reading.fraction - 0.5) < 1e-6,
+          "wall-clock fraction should be 0.5, got \(reading.fraction)")
+    check(reading.colonAlpha == 1.0,
+          "colon should be lit while fraction < 0.52, got \(reading.colonAlpha)")
+
+    // The wall clock dominates the synthetic time argument.
+    check(reading == QuantumScene.chrono(date, time: 12_345.0),
+          "chrono(date, …) must not depend on the synthetic time argument")
+    check(reading == QuantumScene.chrono(date, time: 0),
+          "chrono(date, …) should be deterministic across calls")
+
+    // The zone label is never empty: "UTC" or an explicit "UTC±HH:MM" offset.
+    check(!reading.zone.isEmpty, "zone label should not be empty")
+
+    // The synthetic path stays the deterministic UTC reference.
+    check(QuantumScene.chrono(nil, time: 0).zone == "UTC",
+          "synthetic chrono should still read as UTC")
+
+    // A wall-clock reading must remain structurally valid.
+    check(reading.hour >= 0 && reading.hour < 24, "wall-clock hour out of range")
+    check(reading.minute >= 0 && reading.minute < 60, "wall-clock minute out of range")
+    check(reading.secondsOfDay >= 0 && reading.secondsOfDay < 86_400,
+          "wall-clock secondsOfDay out of range")
 
     print("  PASSED")
 }
@@ -341,6 +379,53 @@ func testRenderSmoke() {
             print("  FAIL: makeImage() returned nil at t=\(t)")
             return
         }
+    }
+
+    print("  PASSED")
+}
+
+// MARK: - Render with a base image (aspect-fill path)
+
+func testRenderWithBaseImage() {
+    section("render() composites a base image")
+
+    // A small synthetic master exercises the aspect-fill math in render().
+    guard let baseCtx = CGContext(data: nil, width: 64, height: 32,
+                                  bitsPerComponent: 8, bytesPerRow: 0,
+                                  space: CGColorSpaceCreateDeviceRGB(),
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
+        failures += 1
+        print("  FAIL: could not create base-image context")
+        return
+    }
+    baseCtx.setFillColor(CGColor(red: 0.1, green: 0.2, blue: 0.3, alpha: 1))
+    baseCtx.fill(CGRect(x: 0, y: 0, width: 64, height: 32))
+    guard let base = baseCtx.makeImage() else {
+        failures += 1
+        print("  FAIL: could not create base image")
+        return
+    }
+
+    let size = CGSize(width: 320, height: 200)
+    guard let ctx = CGContext(data: nil, width: Int(size.width), height: Int(size.height),
+                              bitsPerComponent: 8, bytesPerRow: 0,
+                              space: CGColorSpaceCreateDeviceRGB(),
+                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
+        failures += 1
+        print("  FAIL: could not create bitmap context")
+        return
+    }
+
+    for t in [0.0, 15.4, 30.0] {
+        ctx.clear(CGRect(origin: .zero, size: size))
+        QuantumScene.render(ctx, size: size, time: t, base: base)
+        guard let image = ctx.makeImage() else {
+            failures += 1
+            print("  FAIL: makeImage() returned nil with base at t=\(t)")
+            return
+        }
+        check(image.width == Int(size.width) && image.height == Int(size.height),
+              "render with base at t=\(t) should keep the canvas dimensions")
     }
 
     print("  PASSED")
@@ -1086,6 +1171,7 @@ print("=== QuantumScene Unit Tests ===\n")
 
 testRandDeterminism()
 testChronoDeterminism()
+testChronoWallClock()
 testChronoEdgeCases()
 testChronoLargeTimes()
 testChronoNanosecondPrecision()
@@ -1097,6 +1183,7 @@ testSwayDriftSeamContinuity()
 testOverlayScaleLogic()
 testTextWidthLogic()
 testRenderSmoke()
+testRenderWithBaseImage()
 testRenderAtAlertTime()
 testNegativeTimes()
 testOverlayPhasesDeterministic()

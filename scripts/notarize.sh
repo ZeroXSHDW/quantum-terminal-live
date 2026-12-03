@@ -26,7 +26,6 @@ fi
 : "${APPLE_APP_PASSWORD:?set APPLE_APP_PASSWORD to an app-specific password}"
 : "${APPLE_TEAM_ID:?set APPLE_TEAM_ID to your team ID}"
 
-IDENTITY="Developer ID Application: ($APPLE_TEAM_ID)"
 PROFILE="qtl-notary"
 NOTARY="xcrun notarytool"
 

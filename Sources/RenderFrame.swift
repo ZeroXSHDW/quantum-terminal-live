@@ -13,9 +13,16 @@ guard let width = Int(CommandLine.arguments[3]),
     fputs("invalid dimensions\n", stderr)
     exit(2)
 }
-let time = CommandLine.arguments.count > 5
-    ? Double(CommandLine.arguments[5]) ?? 15.0
-    : 15.0
+let time: Double
+if CommandLine.arguments.count > 5 {
+    guard let parsed = Double(CommandLine.arguments[5]) else {
+        fputs("invalid time: \(CommandLine.arguments[5])\n", stderr)
+        exit(2)
+    }
+    time = parsed
+} else {
+    time = 15.0
+}
 
 let url = URL(fileURLWithPath: input) as CFURL
 guard let source = CGImageSourceCreateWithURL(url, nil),

@@ -47,23 +47,28 @@ final class QuantumCanvas: NSView {
     private var timer: Timer?
     private var suspended = false
     private var frameInterval: TimeInterval = 1.0 / 20.0
+    /// Wall clock sampled once per tick, so the geometry pass (seconds rail)
+    /// and the text pass (digits) of the same frame never straddle a second
+    /// boundary and disagree.
+    private var frameDate = Date()
 
-    init(imageURL: URL, maxPixelSize: Int) {
-        let sourceOptions: [CFString: Any] = [kCGImageSourceShouldCache: false]
-        let thumbnailOptions: [CFString: Any] = [
-            kCGImageSourceCreateThumbnailFromImageAlways: true,
-            kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceThumbnailMaxPixelSize: maxPixelSize,
-            kCGImageSourceShouldCacheImmediately: true
-        ]
-        let loaded: CGImage?
-        if let source = CGImageSourceCreateWithURL(imageURL as CFURL, sourceOptions as CFDictionary) {
-            loaded = CGImageSourceCreateThumbnailAtIndex(source, 0, thumbnailOptions as CFDictionary)
-        } else {
-            loaded = nil
+    init(imageURL: URL?, maxPixelSize: Int) {
+        let loaded: CGImage? = imageURL.flatMap { url in
+            let sourceOptions: [CFString: Any] = [kCGImageSourceShouldCache: false]
+            let thumbnailOptions: [CFString: Any] = [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceThumbnailMaxPixelSize: maxPixelSize,
+                kCGImageSourceShouldCacheImmediately: true
+            ]
+            guard let source = CGImageSourceCreateWithURL(url as CFURL,
+                                                          sourceOptions as CFDictionary) else {
+                return nil
+            }
+            return CGImageSourceCreateThumbnailAtIndex(source, 0, thumbnailOptions as CFDictionary)
         }
         // A dark-green solid keeps the wallpaper alive if the bundled master
-        // is missing, so a broken install never hard-crashes.
+        // is missing or unreadable, so a broken install never hard-crashes.
         sourceImage = loaded ?? Self.fallbackImage()
         super.init(frame: .zero)
         wantsLayer = true
@@ -160,24 +165,15 @@ final class QuantumCanvas: NSView {
     }
 
     private func updateBaseTransform(time: Double) {
-        // Normalize time to [0, duration) handling negative values correctly.
-        // Swift's truncatingRemainder preserves the sign of the dividend, so
-        // negative time yields a negative remainder. Add duration to shift into
-        // the positive range, then take the remainder again to handle the exact
-        // boundary case (e.g., time == duration).
-        let duration = QuantumScene.loopDuration
-        let t = (time.truncatingRemainder(dividingBy: duration) + duration)
-            .truncatingRemainder(dividingBy: duration)
+        let t = QuantumScene.normalizedTime(time)
         let s = min(bounds.width, bounds.height)
-        let phase = t * QuantumScene.omega
-        let breath = 1.002 + 0.003 * CGFloat(cos(phase))
-        let driftX = CGFloat(sin(phase)) * s * 0.0013
-        let driftY = CGFloat(cos(phase)) * s * 0.0009
+        let camera = QuantumScene.baseCamera(at: t, scale: s)
 
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        baseLayer.transform = CATransform3DMakeScale(breath, breath, 1)
-        baseLayer.position = CGPoint(x: bounds.midX + driftX, y: bounds.midY + driftY)
+        baseLayer.transform = CATransform3DMakeScale(camera.breath, camera.breath, 1)
+        baseLayer.position = CGPoint(x: bounds.midX + camera.driftX,
+                                     y: bounds.midY + camera.driftY)
         CATransaction.commit()
     }
 
@@ -188,10 +184,10 @@ final class QuantumCanvas: NSView {
         switch phase {
         case .geometry:
             QuantumScene.renderOverlayGeometry(ctx, size: size, time: elapsed,
-                                               wallClock: Date())
+                                               wallClock: frameDate)
         case .text:
             QuantumScene.renderOverlayText(ctx, size: size, time: elapsed,
-                                           wallClock: Date())
+                                           wallClock: frameDate)
         }
     }
 
@@ -206,6 +202,7 @@ final class QuantumCanvas: NSView {
             guard let self, !self.suspended else { return }
             let idle = idleSeconds()
             QuantumScene.activity = idle < 3.0 ? CGFloat(1.0 - idle / 3.0) : 0.0
+            self.frameDate = Date()
             self.updateBaseTransform(time: CACurrentMediaTime() - self.startedAt)
             self.geometryLayer.setNeedsDisplay()
             self.textLayer.setNeedsDisplay()
@@ -213,8 +210,7 @@ final class QuantumCanvas: NSView {
                 let now = CACurrentMediaTime()
                 if now - windowStart >= 5.0 {
                     let avg = String(format: "%.3f", (now - windowStart) / 5.0)
-                    FileHandle.standardError.write(
-                        ("QTL_STATS avg tick " + avg + "s\n").data(using: .utf8)!)
+                    FileHandle.standardError.write(Data("QTL_STATS avg tick \(avg)s\n".utf8))
                     windowStart = now
                 }
             }
@@ -337,7 +333,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func installWindows() {
-        guard let imageURL else { return }
+        if imageURL == nil {
+            // The bundled master is missing (broken install). Keep the desktop
+            // alive: QuantumCanvas falls back to a dark-green solid rather
+            // than showing nothing at all.
+            NSLog("QuantumTerminalLive: bundled 8K master missing; using fallback")
+        }
         for window in windows {
             window.orderOut(nil)
         }
