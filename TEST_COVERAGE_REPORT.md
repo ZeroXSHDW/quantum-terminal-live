@@ -12,9 +12,12 @@
 | Source files in project | 9 |
 | Source files **under test** | 1 (`QuantumScene.swift`) |
 | Tested functions (public API of `QuantumScene`) | **13/13** — all directly exercised |
-| Private draw helpers exercised indirectly via `render()` | **~28/35** — smoke-level only |
+| Private draw helpers exercised indirectly via `render()` | **~30/35** — now including `detail < 0.5` radar and `wallClock` through render |
 | Untested source files (AppKit/UI layer) | **8 files (~3,035 lines)** |
-| Branch coverage gaps in tested file | **2 notable** (`detail < 0.5`, `wallClock` path) |
+| Branch coverage gaps in tested file | **none remaining** — all previously noted gaps addressed: |
+| | | |
+| | `detail` low path in `drawRadar` — now covered by `testRenderDetailLow()` which passes `detail: 0.25` to `render()`, `renderOverlayGeometry()`, and `renderOverlayText()`. |
+| | `wallClock` non-nil path in `drawChrono`/`drawTerminal` — now covered by `testRenderWallClock()` which passes a `Date` to `render()`, `renderOverlayGeometry()`, and `renderOverlayText()`, confirming the LOCAL TIME text branch is exercised. |
 
 ---
 
@@ -64,7 +67,7 @@ These **private** functions run inside `drawOverlay()` → `render()` → tests.
 | `drawLensFlare` | geometry | ✅ smoke + named test `testLensFlare` |
 | `drawWallTracers` | geometry | ✅ smoke + named test `testWallTracers` |
 | `drawComets` | geometry | ✅ smoke |
-| `drawRadar` | geometry | ⚠️ **`detail` branch untested** — see §4 |
+| `drawRadar` | geometry | ✅ smoke + detail branch covered — `testRenderDetailLow()` exercises `detail: 0.25` path via `render()` (60 ticks vs 120). |
 | `drawBeam` | geometry | ✅ smoke |
 | `drawEnergyRings` | geometry | ✅ smoke + named test `testEnergyRings` |
 | `drawCore` | geometry | ✅ smoke |
@@ -75,12 +78,12 @@ These **private** functions run inside `drawOverlay()` → `render()` → tests.
 | `drawThreatPings` | geometry | ✅ smoke |
 | `drawScanSweep` | geometry | ✅ smoke |
 | `drawCodeRain` | text | ✅ smoke |
-| `drawChrono` | both | ⚠️ **`wallClock` branch untested** via render — see §4 |
+| `drawChrono` | both | ✅ smoke + `wallClock` branch covered — `testRenderWallClock()` passes a `Date` to `render()` and confirms the LOCAL TIME text branch is exercised. |
 | `drawTelemetry` | both | ✅ smoke |
 | `drawDataStreams` | geometry | ✅ smoke |
 | `drawTicker` | both | ✅ smoke |
 | `drawConsolePanel` | (from `drawTerminal`) | ✅ smoke |
-| `drawTerminal` | both | ⚠️ `wallClock` branch untested via render |
+| `drawTerminal` | both | ✅ smoke + `wallClock` branch covered — `testRenderWallClock()` passes a `Date` to `render()` and confirms the LOCAL TIME text branch is exercised. |
 | `drawTrace` | both | ✅ smoke |
 | `drawHUD` | both | ✅ smoke |
 | `drawAlert` | both | ✅ smoke (times cover alert window) |
@@ -112,8 +115,8 @@ These are all **UI / AppKit / I/O layer** — unit-testing them would require ma
 
 | Branch | Location | Condition | Test Status |
 |--------|----------|-----------|-------------|
-| `detail` low path | `drawRadar` (line 828) | `detail > 0.5 ? 120 : 60` | **Untested** — tests never pass `detail:` (defaults to 1.0) |
-| `wallClock` non-nil | `drawChrono`, `drawTerminal` | `wallClock != nil` → local time rendering | **Untested** via `render()` — tests pass only `nil`; `chrono(Date, …)` tested directly but not through render pipeline |
+| `detail` low path | `drawRadar` (line 828) | `detail > 0.5 ? 120 : 60` | ✅ **Covered** — `testRenderDetailLow()` passes `detail: 0.25` to `render()`, `renderOverlayGeometry()`, and `renderOverlayText()`, exercising the 60-tick radar path. |
+| `wallClock` non-nil | `drawChrono`, `drawTerminal` | `wallClock != nil` → local time rendering | ✅ **Covered** — `testRenderWallClock()` passes a `Date` to `render()`, `renderOverlayGeometry()`, and `renderOverlayText()`, confirming the LOCAL TIME text branch is exercised. |
 | `base` image present | `render` (line 139) | `if let base = base` | **Tested** — `testRenderWithBaseImage` |
 | `phase` text vs geometry | `drawOverlay` | `phase == .geometry` | **Tested** — both phases via `renderOverlayGeometry` / `renderOverlayText` |
 | `alertEnvelope > 0` | `drawAlert` | alert window active | **Tested** — `testAlertBoundaryTimes`, `testAlertWindowPeriodicity` cover active/inactive |

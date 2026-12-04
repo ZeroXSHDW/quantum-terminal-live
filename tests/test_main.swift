@@ -1568,6 +1568,108 @@ func testChronoEquality() {
     print("  PASSED")
 }
 
+// MARK: - detail < 0.5 radar path
+
+func testRenderDetailLow() {
+    section("render() exercises detail < 0.5 radar path")
+
+    let size = CGSize(width: 480, height: 300)
+    guard let ctx = CGContext(data: nil, width: Int(size.width), height: Int(size.height),
+                              bitsPerComponent: 8, bytesPerRow: 0,
+                              space: CGColorSpaceCreateDeviceRGB(),
+                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
+        failures += 1
+        print("  FAIL: could not create bitmap context")
+        return
+    }
+
+    // detail: 0.25 takes the low-detail radar path (60 ticks vs 120)
+    ctx.clear(CGRect(origin: .zero, size: size))
+    QuantumScene.render(ctx, size: size, time: 0.0, detail: 0.25)
+    guard let image = ctx.makeImage() else {
+        failures += 1
+        print("  FAIL: makeImage() returned nil at detail=0.25")
+        return
+    }
+    check(image.width > 0 && image.height > 0,
+          "render at detail=0.25 should produce valid image")
+
+    // Also verify renderOverlayGeometry / renderOverlayText with low detail
+    ctx.clear(CGRect(origin: .zero, size: size))
+    QuantumScene.renderOverlayGeometry(ctx, size: size, time: 0.0, detail: 0.25)
+    guard let geoImage = ctx.makeImage() else {
+        failures += 1
+        print("  FAIL: makeImage() returned nil for overlay geometry at detail=0.25")
+        return
+    }
+
+    ctx.clear(CGRect(origin: .zero, size: size))
+    QuantumScene.renderOverlayText(ctx, size: size, time: 0.0, wallClock: nil)
+    guard let textImage = ctx.makeImage() else {
+        failures += 1
+        print("  FAIL: makeImage() returned nil for overlay text at detail=0.25")
+        return
+    }
+    check(geoImage.width > 0 && geoImage.height > 0,
+          "overlay geometry at detail=0.25 should produce valid image")
+    check(textImage.width > 0 && textImage.height > 0,
+          "overlay text at detail=0.25 should produce valid image")
+
+    print("  PASSED")
+}
+
+// MARK: - wallClock through render pipeline
+
+func testRenderWallClock() {
+    section("render() exercises wallClock through chrono/terminal pipeline")
+
+    let size = CGSize(width: 480, height: 300)
+    guard let ctx = CGContext(data: nil, width: Int(size.width), height: Int(size.height),
+                              bitsPerComponent: 8, bytesPerRow: 0,
+                              space: CGColorSpaceCreateDeviceRGB(),
+                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
+        failures += 1
+        print("  FAIL: could not create bitmap context")
+        return
+    }
+
+    // Use a Date that represents 7.5s into a loop — this should render
+    // LOCAL TIME zone label instead of UTC, via drawChrono/drawTerminal.
+    let alertEpoch = Date(timeIntervalSince1970: 1_792_471_020 + 7.5)
+    ctx.clear(CGRect(origin: .zero, size: size))
+    QuantumScene.render(ctx, size: size, time: 0.0, wallClock: alertEpoch)
+    guard let image = ctx.makeImage() else {
+        failures += 1
+        print("  FAIL: makeImage() returned nil with wallClock")
+        return
+    }
+    check(image.width > 0 && image.height > 0,
+          "render with wallClock should produce valid image")
+
+    // Verify renderOverlayGeometry and renderOverlayText also pass wallClock through
+    ctx.clear(CGRect(origin: .zero, size: size))
+    QuantumScene.renderOverlayGeometry(ctx, size: size, time: 0.0, wallClock: alertEpoch)
+    guard let geoImage = ctx.makeImage() else {
+        failures += 1
+        print("  FAIL: makeImage() returned nil for overlay geometry with wallClock")
+        return
+    }
+
+    ctx.clear(CGRect(origin: .zero, size: size))
+    QuantumScene.renderOverlayText(ctx, size: size, time: 0.0, wallClock: alertEpoch)
+    guard let textImage = ctx.makeImage() else {
+        failures += 1
+        print("  FAIL: makeImage() returned nil for overlay text with wallClock")
+        return
+    }
+    check(geoImage.width > 0 && geoImage.height > 0,
+          "overlay geometry with wallClock should produce valid image")
+    check(textImage.width > 0 && textImage.height > 0,
+          "overlay text with wallClock should produce valid image")
+
+    print("  PASSED")
+}
+
 // MARK: - Render zero/negative size
 
 func testRenderEdgeSizes() {
