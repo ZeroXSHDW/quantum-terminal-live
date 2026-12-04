@@ -11,17 +11,19 @@ import Foundation
 /// Every animated term is periodic over `loopDuration`, so the live desktop and
 /// the 30-second HEVC loop are identical and the movie loops seamlessly.
 enum QuantumScene {
+    /// The duration of one animation loop, in seconds. All periodic functions
+    /// (wraps, drifts, envelopes) are defined relative to this value.
     static let loopDuration: Double = 30.0
-    static let omega: Double = (Double.pi * 2.0) / loopDuration
-    static let irisRadiusFactor: CGFloat = 0.285
-    static let coreCenterYFactor: CGFloat = 0.555
 
-    /// Live-app hint: 0 when the user has been idle, rising toward 1 right after
-    /// input. The renderer uses it to make the digital rain brighten briefly and
-    /// the near bokeh pulse more vivid. Set from the ScreenSaver delegate callbacks
-    /// (`hasUserPressedKey`, `hasUserMovedEvent`). Range is [0.0, 1.0], default 0.0.
-    /// The movie/preview renderers leave it at 0 for determinism.
-    static var activity: CGFloat = 0.0
+    /// Base angular velocity (2π / loopDuration), used to convert loop time
+    /// into a phase angle for sine/cosine based animations.
+    static let omega: Double = (Double.pi * 2.0) / loopDuration
+
+    /// Iris radius as a factor of the minimum viewport dimension.
+    static let irisRadiusFactor: CGFloat = 0.285
+
+    /// Y-position of the core center as a factor of the viewport height.
+    static let coreCenterYFactor: CGFloat = 0.555
 
     /// The animated overlay is split into two passes so the live app can draw
     /// heavy vector geometry at a reduced backing scale while keeping text at
@@ -31,6 +33,377 @@ enum QuantumScene {
         case geometry
         case text
     }
+
+    // MARK: - Constants / Magic Numbers
+
+    /// Palette colors used across the renderer.
+    enum C {
+        static let black = CGColor(red: 0.002, green: 0.004, blue: 0.003, alpha: 1)
+        static let cyan = CGColor(red: 0.000, green: 1.000, blue: 0.250, alpha: 1)
+        static let ice = CGColor(red: 0.820, green: 1.000, blue: 0.900, alpha: 1)
+        static let blue = CGColor(red: 0.000, green: 0.550, blue: 0.300, alpha: 1)
+        static let violet = CGColor(red: 0.320, green: 1.000, blue: 0.520, alpha: 1)
+        static let red = CGColor(red: 1.000, green: 0.140, blue: 0.400, alpha: 1)
+        static let amber = CGColor(red: 0.800, green: 1.000, blue: 0.300, alpha: 1)
+        static let matrix = CGColor(red: 0.000, green: 1.000, blue: 0.250, alpha: 1)
+    }
+
+    /// Alpha-adjustment helper: returns a copy of `color` with the given alpha.
+    private static func a(_ color: CGColor, _ alpha: CGFloat) -> CGColor {
+        color.copy(alpha: alpha) ?? color
+    }
+
+    // MARK: - Alert schedule constants
+
+    /// The intrusion-alert window starts at this fraction of `loopDuration`.
+    static let alertStart: Double = 1.7
+    /// The intrusion-alert window ends at this fraction of `loopDuration`.
+    static let alertEnd: Double = 3.2
+    /// Fade-in duration for the alert envelope, in seconds.
+    static let alertFadeIn: Double = 0.12
+    /// Fade-out duration for the alert envelope, in seconds.
+    static let alertFadeOut: Double = 0.35
+
+    // MARK: - Overlay scale / resolution budget
+
+    /// Target maximum backing store area in pixels (approx 3.3 megapixels).
+    static let maxPixelArea: Double = 3_300_000.0
+
+    // MARK: - Depth rays
+
+    /// Number of depth rays in `drawDepthRays`.
+    static let depthRaysCount: Int = 28
+    /// Jitter multiplier for depth ray angles.
+    static let depthRaysJitterMultiplier: CGFloat = 0.10
+
+    // MARK: - Tunnel
+
+    /// Number of perspective frames in `drawTunnel`.
+    static let tunnelFrames: Int = 12
+    /// Exponential growth factor per frame inset in `drawTunnel`.
+    static let tunnelInsetGrowthFactor: Double = 1.46
+    /// Exponent for inset growth in `drawTunnel`.
+    static let tunnelInsetGrowthExponent: Double = 1.5
+    /// Minimum stroke start opacity in `drawTunnel`.
+    static let tunnelStrokeStartOpacity: CGFloat = 0.015
+    /// Maximum stroke end opacity in `drawTunnel`.
+    static let tunnelStrokeEndOpacity: CGFloat = 0.05
+
+    // MARK: - Matrix rain
+
+    /// Columns for the far matrix rain layer.
+    static let matrixFarCols: Int = 22
+    /// Columns for the near matrix rain layer.
+    static let matrixNearCols: Int = 6
+    /// Font size factor for far layer in `drawMatrixRain`.
+    static let matrixFarFontSizeFactor: CGFloat = 0.0062
+    /// Font size factor for near layer in `drawMatrixRain`.
+    static let matrixNearFontSizeFactor: CGFloat = 0.0102
+    /// Trail count for far layer in `drawMatrixRain`.
+    static let matrixFarTrailCount: Int = 4
+    /// Trail count for near layer in `drawMatrixRain`.
+    static let matrixNearTrailCount: Int = 3
+    /// Speed base for far layer in `drawMatrixRain`.
+    static let matrixFarSpeedBase: Int = 1
+    /// Speed base for near layer in `drawMatrixRain`.
+    static let matrixNearSpeedBase: Int = 2
+    /// Head alpha for far layer in `drawMatrixRain`.
+    static let matrixFarHeadAlpha: CGFloat = 0.46
+    /// Head alpha for near layer in `drawMatrixRain`.
+    static let matrixNearHeadAlpha: CGFloat = 0.60
+
+    // MARK: - Twinkle
+
+    /// Minimum twinkle cycle count.
+    static let twinkleMinCycles: Int = 3
+    /// Maximum twinkle cycle count (plus a random 0..5 multiplier).
+    static let twinkleMaxCycles: Int = 8
+
+    // MARK: - Bokeh
+
+    /// Number of bokeh discs in `drawBokeh` and `drawNearBokeh`.
+    static let bokehCount: Int = 9
+
+    // MARK: - Light sweep
+
+    /// Number of steps in the light sweep path.
+    static let lightSweepSteps: Int = 8
+
+    // MARK: - Echo radar
+
+    /// Eight dash pattern periods per loop keeps the sweep seamless.
+    static let echoRadarCycles: Double = 8.0
+
+    // MARK: - Energy rings
+
+    /// Energy ring configuration struct.
+    struct Ring {
+        let factor: CGFloat         // multiplication factor for iris radius
+        let speed: Double           // angular speed (positive = clockwise, negative = counter-clockwise)
+        let span: Double            // angular span in radians
+        let phase: Double           // initial phase offset
+        let color: CGColor          // ring color from the palette
+        let width: CGFloat          // base line width factor
+    }
+
+    /// Energy ring definitions — each ring has a factor, speed, span, phase,
+    /// color, and base width. The three rings create the layered rainbow effect.
+    static let energyRings: [Ring] = [
+        Ring(factor: 1.045, speed: 1.0, span: 0.95, phase: 0.0, color: C.cyan, width: 0.0022),
+        Ring(factor: 0.985, speed: -2.0, span: 0.55, phase: 1.7, color: C.ice, width: 0.0014),
+        Ring(factor: 1.105, speed: -1.0, span: 1.35, phase: 3.4, color: C.violet, width: 0.0018)
+    ]
+
+    /// Multipliers applied to each ring's base width for stroke layers.
+    /// Used to create a glowing effect with multiple passes.
+    static let energyRingWidthMultipliers: [(CGFloat, CGFloat)] = [
+        (5.0, 0.045),   // brightest outermost layer
+        (2.5, 0.11),    // middle layer
+        (1.0, 0.55)     // innermost, brightest layer
+    ]
+
+    // MARK: - Core pulse rings
+
+    /// Pulse beat frequency multiplier (4× omega = 4 cycles per loop).
+    static let corePulseFrequency: Double = 4.0
+
+    /// Phases for the three pulse ring layers (evenly spaced across the pulse).
+    static let corePulsePhases: [Double] = [0.0, 0.34, 0.67]
+
+    /// Alpha factor for pulse ring strokes.
+    static let corePulseAlphaFactor: CGFloat = 0.05
+
+    // MARK: - Lens flare
+
+    /// Lens flare strength sine base (0.55) and amplitude (0.45).
+    /// Controls the breathing of the flare across the loop.
+    static let lensFlareStrengthBase: CGFloat = 0.55
+    static let lensFlareStrengthAmplitude: CGFloat = 0.45
+    /// Lens flare horizontal extent (110% of viewport width).
+    static let lensFlareWidthFactor: CGFloat = 1.1
+    /// Lens flare vertical extent (0.45% of min dimension).
+    static let lensFlareHeightFactor: CGFloat = 0.0045
+    /// Core hot spot radius factor.
+    static let lensFlareCoreRadiusFactor: CGFloat = 0.08
+    /// Violet glow coefficient (controls how much the violet fades relative to strength).
+    static let lensFlareVioletCoeff: CGFloat = 0.018
+    /// Matrix intensity coefficient (controls how much the matrix fades relative to strength).
+    static let lensFlareMatrixCoeff: CGFloat = 0.045
+
+    // MARK: - Core
+
+    /// Core pulse frequency (4× omega = 4 cycles per loop).
+    static let corePulseFreq: Double = 4.0
+
+    /// Core pulse minimum baseline (0.82) and amplitude (0.18).
+    static let corePulseMin: CGFloat = 0.82
+    static let corePulseAmp: CGFloat = 0.18
+
+    /// Rotating reticle rate (1× omega = 1 cycle per loop).
+    static let coreReticleRotRate: Double = 1.0
+
+    /// Reticle expansion factor relative to core radius.
+    static let coreReticleExpansion: CGFloat = 1.62
+
+    /// Integrity ring radius factor relative to core radius.
+    static let coreIntegrityRadiusFactor: CGFloat = 2.05
+
+    /// Hexagonal plate radius factor relative to core radius.
+    static let coreHexRadiusFactor: CGFloat = 1.16
+
+    /// Inner violet trace radius factor relative to hexagonal plate radius.
+    static let coreInnerHexRadiusFactor: CGFloat = 0.78
+
+    /// Outer violet hex trace radius factor relative to core hexagonal plate radius.
+    static let coreOuterHexRadiusFactor: CGFloat = 1.34
+
+    /// Segmented authorization ring segment count.
+    static let coreSegmentCount: Int = 36
+
+    /// Segment step angle for the authorization ring.
+    static let coreSegmentStep: Double = Double.pi * 2 / 36.0
+
+    /// Segment authorization width fraction.
+    static let coreSegmentAuthorizationFrac: Double = 0.62
+
+    /// Authentication pulse period (6 seconds, an integer divisor of loopDuration).
+    static let coreAuthPulsePeriod: Double = 6.0
+
+    // MARK: - Orbital traffic
+
+    /// Number of orbital traffic particles.
+    static let orbitalCount: Int = 5
+
+    /// Orbital speed range: 1 to 3 (1 + i % 3).
+    static let orbitalSpeedRange: ClosedRange<Double> = 1...3
+
+    // MARK: - Pylon traffic
+
+    /// Pylon strip X positions as fractions of viewport width.
+    static let pylonStripPositions: [(CGFloat, Double, CGColor)] = [
+        (w * 0.110, 1.0, C.cyan),
+        (w * 0.890, -1.0, C.amber),
+        (w * 0.244, 2.0, C.cyan),
+        (w * 0.756, -2.0, C.cyan)
+    ]
+
+    // MARK: - Particles
+
+    /// Particle count in `drawParticles`.
+    static let particleCount: Int = 130
+
+    /// Base particle speed.
+    static let particleBaseSpeed: Double = 0.006
+
+    /// Speed increment per particle index modulo 7.
+    static let particleSpeedIncrement: Double = 0.002
+
+    // MARK: - Threat pings
+
+    /// Ping cycle offset values (seconds into loop per ping).
+    static let threatPingOffsets: [(CGFloat, Double)] = [
+        (0.00, 0.00),       // red, left/top
+        (0.37, 0.0),        // red, right/bottom
+        (0.68, 0.0),        // amber, left
+        (0.84, 0.0)         // amber, right
+    ]
+
+    // MARK: - Data streams
+
+    /// Track configurations for `drawDataStreams`.
+    struct Track {
+        let xFraction: CGFloat      // horizontal position as fraction of width
+        let speed: Double           // traversals per loop
+        let offset: Double          // phase offset
+        let color: CGColor          // color from the palette
+    }
+
+    static let dataStreamTracks: [Track] = [
+        Track(xFraction: 0.139, speed: 1.0, offset: 0.00, color: C.cyan),
+        Track(xFraction: 0.156, speed: 2.0, offset: 0.43, color: C.ice),
+        Track(xFraction: 0.170, speed: 1.0, offset: 0.71, color: C.cyan),
+        Track(xFraction: 0.830, speed: 2.0, offset: 0.17, color: C.cyan),
+        Track(xFraction: 0.846, speed: 1.0, offset: 0.62, color: C.ice),
+        Track(xFraction: 0.861, speed: 2.0, offset: 0.31, color: C.amber)
+    ]
+
+    // MARK: - Code rain glyph sets
+
+    /// Standard ASCII glyphs for code rain (16 characters).
+    static let codeRainGlyphs: [Character] = Array("0123456789ABCDEF")
+
+    /// Full-width Unicode glyphs for the side curtain code rain effect.
+    static let codeRainMatrixGlyphs: [Character] = Array("0123456789ABCDEFｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄ+*#$%&")
+
+    // MARK: - Ticker
+
+    /// Ticker phrase that scrolls across the bottom of the overlay.
+    static let tickerPhrase: String = "0x7F3A PKT DROP 10.13.37.42 // TRACE 03 "
+
+    /// Ticker window size (number of characters per scroll step).
+    static let tickerWindow: Int = 64
+
+    // MARK: - Console / terminal
+
+    /// Log book entries for the operations console.
+    static let logBook: [(String, String)] = [
+        ("OK", "handshake tls1.3"),
+        ("WARN", "probe 10.13.37.42"),
+        ("BLOCK", "drop rule 0x7F3A"),
+        ("OK", "vault seal ok"),
+        ("INFO", "keyring rotated"),
+        ("WARN", "entropy pool 87%"),
+        ("BLOCK", "ssh root blocked"),
+        ("OK", "integrity 99.98%"),
+        ("INFO", "trace hop 04/07"),
+        ("OK", "honeypot armed"),
+        ("WARN", "port scan 22/443"),
+        ("BLOCK", "geo-fence reject"),
+        ("OK", "mfa challenge ok"),
+        ("INFO", "ledger 0x9F2E"),
+        ("WARN", "cert expires 14d")
+    ]
+
+    /// Shell commands displayed in the terminal panel.
+    static let shellCommands: [String] = [
+        "nmap 10.13.37.0/24",
+        "tail -f auth.log",
+        "trace 10.13.37.42",
+        "ssh ops@vault",
+        "vaultctl seal --now"
+    ]
+
+    // MARK: - Trace route
+
+    /// Trace route hop labels.
+    static let traceHops: [(String, String, CGColor)] = [
+        ("01  10.0.0.1      1ms", "10.0.0.1", C.ice),
+        ("02  10.13.0.7     4ms", "10.13.0.7", C.ice),
+        ("03  10.13.37.42   9ms", "10.13.37.42", C.red)
+    ]
+
+    // MARK: - Scan sweep
+
+    /// Scan sweep line alpha values and line widths.
+    static let scanSweepLines: [(CGFloat, CGFloat)] = [
+        (h * 0.022, 0.007),
+        (h * 0.006, 0.020),
+        (max(1, h * 0.0011), 0.080)
+    ]
+
+    // MARK: - Glitch
+
+    /// Glitch cycle period (15 seconds, an integer divisor of loopDuration).
+    static let glitchCyclePeriod: Double = 15.0
+    /// Glitch duration within each cycle (0.12 s).
+    static let glitchDuration: Double = 0.12
+    /// Number of chromatic aberration offset passes.
+    static let glitchChromaticPasses: Int = 4
+
+    // MARK: - Scanlines
+
+    /// Minimum scanline spacing in pixels (at least 3).
+    static let scanlineMinSpacing: Int = 3
+    /// Scanline alpha (faint black raster).
+    static let scanlineAlpha: CGFloat = 0.06
+
+    // MARK: - HUD
+
+    /// HUD fade-in trigger threshold (when time % 6 < 0.10).
+    static let hudFadeTriggerThreshold: CGFloat = 0.10
+
+    // MARK: - Alert
+
+    /// High-frequency flicker: 430 cycles per loop (integer, so it wraps seamlessly).
+    static let alertFlickerCyclesPerLoop: Double = 430.0
+
+    // MARK: - Threat badge
+
+    /// DEFCON level base value.
+    static let threatBadgeBaseLevel: Int = 3
+
+    // MARK: - Ticker / bottom
+
+    /// Ticker text regeneration every 4.0 seconds (4.0 × 1 Hz = 4 updates per loop).
+    static let tickerRefreshRate: Double = 4.0
+
+    // MARK: - Console panel
+
+    /// Console panel corner rounding.
+    static let consoleCornerRadius: CGFloat = 0.13
+
+    // MARK: - Bottom ticker
+
+    /// Bottom ticker font size factor.
+    static let tickerFontSizeFactor: CGFloat = 0.0069
+
+    // MARK: - Scanlines / CRT raster
+
+    /// CRT raster line spacing (minimum 3 pixels, scaled by min dimension).
+    static let crtLineMinSpacing: Int = 3
+    /// CRT raster line alpha.
+    static let crtLineAlpha: CGFloat = 0.06
+}
 
     // MARK: - Palette
 
@@ -232,6 +605,23 @@ enum QuantumScene {
     /// heavy vector geometry at a reduced backing scale while keeping text at
     /// full Retina resolution. The movie and preview renderers invoke both
     /// passes back to back into the same context.
+    /// Render the overlay for the given phase (geometry or text).
+    ///
+    /// This function is split into two modes so the live desktop can draw the
+    /// heavy vector geometry at a reduced backing scale while keeping text at
+    /// full Retina resolution. The movie and preview renderers invoke both
+    /// passes back to back into the same context.
+    ///
+    /// - Parameters:
+    ///   ctx:        The graphics context to draw into.
+    ///   size:       The viewport size.
+    ///   center:     The viewport center point.
+    ///   irisR:      The iris radius (core-centered measurement).
+    ///   t:          Normalized loop time (already wrapped to [0, loopDuration)).
+    ///   detail:     Detail level flag (used by radar/bearing tick count).
+    ///   wallClock:  Optional wall-clock date for chrono/text alignment.
+    ///   phase:      `.geometry` draws vector heavy geometry at reduced scale;
+    ///               `.text` draws HUD/copy at full Retina resolution.
     private static func drawOverlay(_ ctx: CGContext, size: CGSize,
                                     center: CGPoint, irisR: CGFloat, t: Double,
                                     detail: Double, wallClock: Date?,
@@ -240,51 +630,86 @@ enum QuantumScene {
         ctx.setLineCap(.round)
         ctx.setLineJoin(.round)
 
+        // ── Phase‑specific geometry ──────────────────────────────────────────
         if phase == .geometry {
-            drawDepthRays(ctx, size: size, center: center, time: t)
-            drawTunnel(ctx, size: size, center: center, time: t)
-            drawLightSweep(ctx, size: size, center: center, time: t)
-            drawNearBokeh(ctx, size: size, time: t, activity: QuantumScene.activity)
-            drawEchoRadar(ctx, size: size, center: center, time: t)
-            drawDepthDust(ctx, size: size, center: center, time: t)
-            drawTwinkle(ctx, size: size, time: t)
-            drawMatrixRain(ctx, size: size, time: t)
-            drawComets(ctx, size: size, time: t)
-            drawRadar(ctx, size: size, center: center, time: t, detail: detail)
-            drawBeam(ctx, size: size, center: center, irisR: irisR, time: t)
-            drawEnergyRings(ctx, size: size, center: center, irisR: irisR, time: t)
-            drawCore(ctx, size: size, center: center, time: t)
-            drawCorePulseRings(ctx, size: size, center: center, irisR: irisR, time: t)
-            drawSearchlight(ctx, size: size, center: center, time: t)
-            drawLensFlare(ctx, size: size, center: center, time: t)
-            drawOrbitalTraffic(ctx, size: size, center: center, irisR: irisR, time: t)
-            drawPylonTraffic(ctx, size: size, time: t)
-            drawParticles(ctx, size: size, time: t)
-            drawThreatPings(ctx, size: size, center: center, irisR: irisR, time: t)
-            drawScanSweep(ctx, size: size, time: t)
-            drawDataStreams(ctx, size: size, time: t)
-            drawWallTracers(ctx, size: size, time: t)
+            drawGeometryPass(ctx, size: size, center: center, irisR: irisR, t: t,
+                             detail: detail)
         } else {
-            drawCodeRain(ctx, size: size, time: t)
+            drawTextPass(ctx, size: size, center: center, irisR: irisR, t: t)
         }
 
-        drawChrono(ctx, size: size, time: t, wallClock: wallClock, phase: phase)
-        drawTelemetry(ctx, size: size, time: t, phase: phase)
-        drawProcessTable(ctx, size: size, time: t, phase: phase)
-        drawThreatBadge(ctx, size: size, time: t, phase: phase)
-        drawTerminal(ctx, size: size, time: t, wallClock: wallClock, phase: phase)
-        drawTrace(ctx, size: size, time: t, phase: phase)
-        drawHexDump(ctx, size: size, time: t, phase: phase)
-        drawTicker(ctx, size: size, time: t, phase: phase)
-        drawHUD(ctx, size: size, time: t, phase: phase)
-        drawAlert(ctx, size: size, time: t, phase: phase)
+        // ── Shared UI pass (chronology, telemetry, HUD, etc.) ────────────────
+        drawSharedUI(ctx, size: size, time: t, wallClock: wallClock, phase: phase)
 
+        // ── Phase‑specific finale (bokeh/scanlines vs glitch) ─────────────────
         if phase == .geometry {
             drawBokeh(ctx, size: size, time: t)
             drawScanlines(ctx, size: size)
         } else {
             drawGlitch(ctx, size: size, time: t)
         }
+    }
+    // -------------------------------------------------------------------------
+
+    /// All shared UI elements that appear in both geometry and text phases:
+    /// chronology, telemetry HUD, process table, threat badge, terminal, trace,
+    /// hex dump, ticker, and alert. Extracted from `drawOverlay` to keep the
+    /// dispatch function focused on phase-splitting.
+    private static func drawSharedUI(_ ctx: CGContext, size: CGSize,
+                                     time: Double, wallClock: Date?,
+                                     phase: OverlayPhase) {
+        drawChrono(ctx, size: size, time: time, wallClock: wallClock, phase: phase)
+        drawTelemetry(ctx, size: size, time: time, phase: phase)
+        drawProcessTable(ctx, size: size, time: time, phase: phase)
+        drawThreatBadge(ctx, size: size, time: time, phase: phase)
+        drawTerminal(ctx, size: size, time: time, wallClock: wallClock, phase: phase)
+        drawTrace(ctx, size: size, time: time, phase: phase)
+        drawHexDump(ctx, size: size, time: time, phase: phase)
+        drawTicker(ctx, size: size, time: time, phase: phase)
+        drawHUD(ctx, size: size, time: time, phase: phase)
+        drawAlert(ctx, size: size, time: time, phase: phase)
+    }
+    // -------------------------------------------------------------------------
+
+    /// All heavy vector geometry for the `.geometry` phase. Keeps the
+    /// `drawOverlay` dispatch clean and lets the live desktop render at
+    /// reduced backing scale while text stays Retina-sharp.
+    ///
+    /// - Parameter detail: detail level flag passed to `drawRadar` for
+    ///   bearing-tick count control.
+    private static func drawGeometryPass(_ ctx: CGContext, size: CGSize,
+                                         center: CGPoint, irisR: CGFloat, t: Double,
+                                         detail: Double) {
+        drawDepthRays(ctx, size: size, center: center, time: t)
+        drawTunnel(ctx, size: size, center: center, time: t)
+        drawLightSweep(ctx, size: size, center: center, time: t)
+        drawNearBokeh(ctx, size: size, time: t, activity: QuantumScene.activity)
+        drawEchoRadar(ctx, size: size, center: center, time: t)
+        drawDepthDust(ctx, size: size, center: center, time: t)
+        drawTwinkle(ctx, size: size, time: t)
+        drawMatrixRain(ctx, size: size, time: t)
+        drawComets(ctx, size: size, time: t)
+        drawRadar(ctx, size: size, center: center, time: t, detail: detail)
+        drawBeam(ctx, size: size, center: center, irisR: irisR, time: t)
+        drawEnergyRings(ctx, size: size, center: center, irisR: irisR, time: t)
+        drawCore(ctx, size: size, center: center, time: t)
+        drawCorePulseRings(ctx, size: size, center: center, irisR: irisR, time: t)
+        drawSearchlight(ctx, size: size, center: center, time: t)
+        drawLensFlare(ctx, size: size, center: center, time: t)
+        drawOrbitalTraffic(ctx, size: size, center: center, irisR: irisR, time: t)
+        drawPylonTraffic(ctx, size: size, time: t)
+        drawParticles(ctx, size: size, time: t)
+        drawThreatPings(ctx, size: size, center: center, irisR: irisR, time: t)
+        drawScanSweep(ctx, size: size, time: t)
+        drawDataStreams(ctx, size: size, time: t)
+        drawWallTracers(ctx, size: size, time: t)
+    }
+
+    /// All text‑only rendering for the `.text` phase. Currently only code rain,
+    /// with future expansion points for other HUD glyphs.
+    private static func drawTextPass(_ ctx: CGContext, size: CGSize,
+                                     center: CGPoint, irisR: CGFloat, t: Double) {
+        drawCodeRain(ctx, size: size, time: t)
     }
 
     // MARK: - Depth void (Matrix backdrop)
@@ -524,6 +949,23 @@ enum QuantumScene {
 
     /// A recessed memory-dump strip between the two consoles. Bytes count up
     /// continuously over the loop so the seam stays invisible.
+    /// Hex dump strip — a recessed memory‑dump visualization between the two
+    /// consoles. Behaves differently depending on the overlay phase:
+    ///
+    /// - **`.geometry`**: draws a dark semi‑transparent background rect with a
+    ///   thin matrix‑color border. The function returns early after this,
+    ///   skipping the text rendering.
+    /// - **`.text`**: renders the "MEMDUMP 0x7F3A" label and three rows of
+    ///   hex byte values that cycle based on normalized loop time. The byte
+    ///   value at column `b`, row `r` is computed as:
+    ///   `(floor(time / loopDuration) × 256 + base_address + b × 13) mod 256`,
+    ///   so the display advances one hex digit per loop while remaining
+    ///   perfectly periodic.
+    ///
+    /// The hex display uses a fixed 3‑row × 8‑bytes‑per‑row layout, with
+    /// addresses starting at 0x7F3A and incrementing downward. The entire
+    /// strip is positioned in the lower‑third of the viewport, behind the HUD
+    /// but above the console panels.
     private static func drawHexDump(_ ctx: CGContext, size: CGSize, time: Double,
                                     phase: OverlayPhase) {
         let w = size.width, h = size.height
@@ -570,6 +1012,21 @@ enum QuantumScene {
 
     /// A compact `top`-style process list under the telemetry panel, cycling
     /// through a fixed set of rows like the operations console log.
+    /// Operations‑console process table — a compact `top`-style list of
+    /// running processes rendered in the lower‑panel of the overlay.
+    ///
+    /// **Geometry phase**: draws a thin blue highlight line at the top of the
+    /// table cell area, then returns early (no text is rendered in geometry
+    /// mode).
+    ///
+    /// **Text phase**: cycles through a fixed five‑entry process table, showing
+    /// the process ID, user, CPU usage, and command name. The display
+    /// advances every 3 seconds (`Int(time / 3.0) % procs.count`), so the
+    /// visible row scrolls slowly across the loop while remaining periodic.
+    ///
+    /// The five hard‑coded entries simulate a console log and could eventually
+    /// be externalised to a configuration file or user‑customisable source,
+    /// but for now they are embedded directly in the renderer.
     private static func drawProcessTable(_ ctx: CGContext, size: CGSize, time: Double,
                                          phase: OverlayPhase) {
         let w = size.width, h = size.height
@@ -1302,29 +1759,54 @@ enum QuantumScene {
 
     // MARK: - Particles
 
+    /// Deterministic particle cloud — 130 faint motes drifting in the void
+    /// behind the vault. Each particle is seeded via a LCG (linear congruential
+    /// generator) derived from its index, so the entire cloud is fully
+    /// deterministic and loop-seam-safe: no per-frame randomness means the
+    /// 30-second movie always renders identically.
+    ///
+    /// Motion model:
+    ///   - **Base position**: generated once per particle from a seeded LCG
+    ///     (`seed = i × 1.618…`). The `x` and `y` coordinates are the
+    ///     particle's resting position across the viewport.
+    ///   - **Y-drift**: eased sine wave (`swayDrift`) animates each particle
+    ///     vertically, with speed varying slowly (0.006 + i%7 × 0.002), so
+    ///     faster particles are scattered toward the end of the index range.
+    ///   - **X-motion**: slow sinusoidal drift (`sin(time × ω + seed)`) gives
+    ///     a gentle left‑to‑right sway that is also loop‑seam safe.
+    ///   - **Alpha**: pulsates at twice the loop frequency (`ω × 2`), fading
+    ///     in and out so particles appear and disappear naturally.
+    ///   - **Color**: alternates between amber (every 9th particle) and ice,
+    ///     with per-particle alpha modulating the intensity.
+    ///
+    /// The total count (130) and per-index modulo patterns ensure the cloud
+    /// wraps perfectly at the 30‑second boundary with no visible seam.
     private static func drawParticles(_ ctx: CGContext, size: CGSize, time: Double) {
-        let w = size.width, h = size.height
-        let s = min(w, h)
-        let phase = time / loopDuration
-        for i in 0..<130 {
-            let seed = Double(i) * 1.618_033_988_749_895
-            let bx = (sin(seed * 12.9898) * 43758.5453).truncatingRemainder(dividingBy: 1.0)
-            let by = (sin(seed * 78.233) * 12345.6789).truncatingRemainder(dividingBy: 1.0)
-            let baseX = CGFloat(abs(bx))
-            let baseY = abs(by)
-            let speed = 0.006 + Double(i % 7) * 0.002
-            // Ease out and back within the loop so the movie never snaps.
-            let y = CGFloat(swayDrift(base: baseY, speed: speed, time: time)) * h
-            let x = baseX * w + CGFloat(sin(time * omega + seed)) * s * 0.006
-            let r = s * (0.0005 + CGFloat(i % 4) * 0.00035)
-            let alpha = CGFloat(0.04 + 0.09 * ((sin(time * omega * 2.0 + seed) + 1.0) * 0.5))
-            ctx.setFillColor(a(i % 9 == 0 ? C.amber : C.ice, alpha))
-            ctx.fillEllipse(in: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2))
-        }
-    }
 
     // MARK: - Threat pings
 
+    /// Threat telemetry pings — four indicator dots positioned around the
+    /// vault perimeter that pulse in and out in a synchronized pattern,
+    /// synchronized with the intrusion-alert envelope so the badge flashes
+    /// red exactly while the full-screen lockdown is active.
+    ///
+    /// There are four pings, each with a different offset (in seconds into
+    /// the 10‑second sub-cycle) so they reach peak brightness at slightly
+    /// different times, creating a subtle animated effect:
+    ///   1. **Left / top** — offset 0.00  (red), positioned at
+      `center.x - irisR × 1.24`, `center.y + irisR × 0.58`
+    ///   2. **Right / bottom** — offset 0.37 (red), positioned at
+      `center.x + irisR × 1.32`, `center.y - irisR × 0.42`
+    ///   3. **Left centre** — offset 0.68  (amber), positioned at
+      `viewport × 0.205`, `viewport × 0.245`
+    ///   4. **Right centre** — offset 0.84  (amber), positioned at
+      `viewport × 0.795`, `viewport × 0.205`
+    ///
+    /// Each ping's fade follows a quadratic curve (`pow(1.0 - cycle, 2.0)`)
+    /// so they gently rise and fall over a 10‑second period (the offset is
+    /// relative to `time / 10.0`), and all four are aligned with the full-
+    /// screen intrusion alert envelope via the shared `alertEnvelope` function,
+    /// so they turn red precisely when the alert window is active.
     private static func drawThreatPings(_ ctx: CGContext, size: CGSize, center: CGPoint,
                                         irisR: CGFloat, time: Double) {
         let w = size.width, h = size.height
@@ -1674,9 +2156,24 @@ enum QuantumScene {
 
     // MARK: - Falling data streams
 
-    /// Bright packets riding down the aisle data curtains. Cheap rectangles,
-    /// fully periodic, and only drawn in the service aisles so the vault stays
-    /// clean.
+    /// Bright packets riding down the aisle data curtains — six parallel
+    /// "service aisles" running vertically across the vault. Each track is
+    /// drawn as cheap rectangles with a trailing fade, fully periodic so the
+    /// movie loop wraps seamlessly. Only drawn in the geometry pass; the text
+    /// pass skips them entirely.
+    ///
+    /// Track layout (left → right, as fractions of viewport width):
+    ///   1. cyan     at 13.9%   — speed 1×, offset 0.00
+    ///   2. ice      at 15.6%   — speed 2×, offset 0.43
+    ///   3. cyan     at 17.0%   — speed 1×, offset 0.71
+    ///   4. cyan     at 83.0%   — speed 2×, offset 0.17
+    ///   5. ice      at 84.6%   — speed 1×, offset 0.62
+    ///   6. amber    at 86.1%   — speed 2×, offset 0.31
+    ///
+    /// The alternating speeds (1× / 2×) and per-track offsets create a
+    /// staggered, flowing effect while preserving loop seam integrity
+    /// (all speeds are integers, so travel distance is exactly integral
+    /// traversals per loop).
     private static func drawDataStreams(_ ctx: CGContext, size: CGSize, time: Double) {
         let w = size.width, h = size.height
         let s = min(w, h)
