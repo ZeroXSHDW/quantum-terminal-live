@@ -197,12 +197,13 @@ enum QuantumScene {
     // MARK: - Overlay backing scale
 
     /// Keep the vector geometry near 3.3 megapixels: the scale shrinks on huge
-    /// displays and never exceeds the native backing scale. Pure function so
-    /// the test target can verify bounds without AppKit.
+    /// displays and never exceeds the native backing scale. Canvases above the
+    /// budget get a sub-1 scale — the memory cap wins over crispness there.
+    /// Pure function so the test target can verify bounds without AppKit.
     static func overlayScale(for size: CGSize, backingScale: CGFloat) -> CGFloat {
         let points = max(1.0, size.width * size.height)
         let ideal = sqrt(3_300_000.0 / points)
-        return min(backingScale, max(1.0, ideal))
+        return min(backingScale, ideal)
     }
 
     // MARK: - Base camera
@@ -210,10 +211,14 @@ enum QuantumScene {
     /// Shared camera motion for the static master: a barely perceptible breath
     /// and drift, periodic over loopDuration. Both the live layer transform
     /// (`QuantumCanvas`) and the movie/preview base draw (`render`) use this,
-    /// so the two can never drift apart. `time` must already be normalized.
+    /// so the two can never drift apart. `time` is reduced modulo loopDuration
+    /// before the phase is taken: at t = loopDuration the raw phase is 2π ± 1
+    /// ulp, whose sine is ≈ -2.4e-16 rather than 0, so the drift would not
+    /// return exactly to its t=0 value at the seam. For in-loop times the
+    /// remainder is the identity, so renders stay bit-for-bit unchanged.
     static func baseCamera(at time: Double, scale: CGFloat)
         -> (breath: CGFloat, driftX: CGFloat, driftY: CGFloat) {
-        let phase = time * omega
+        let phase = time.truncatingRemainder(dividingBy: loopDuration) * omega
         return (1.002 + 0.003 * CGFloat(cos(phase)),
                 CGFloat(sin(phase)) * scale * 0.0013,
                 CGFloat(cos(phase)) * scale * 0.0009)

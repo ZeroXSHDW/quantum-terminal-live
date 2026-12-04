@@ -179,10 +179,14 @@ func testOverlayScaleLogic() {
 
     for (size, backingScale) in testCases {
         let scale = QuantumScene.overlayScale(for: size, backingScale: backingScale)
-        check(scale >= 1.0,
-              "overlayScale should be >= 1.0, got \(scale) for \(size.width)x\(size.height)")
+        // No floor: canvases above the 3.3 MP budget must shrink below 1.0, so
+        // only the backing-scale cap and the budget itself are assertable here
+        // (a "scale >= 1" assertion would contradict the budget for any canvas
+        // larger than 3.4 MP at 1x).
         check(scale <= backingScale,
               "overlayScale should be <= backingScale, got \(scale) for \(size.width)x\(size.height)")
+        check(scale > 0.0,
+              "overlayScale should be positive, got \(scale) for \(size.width)x\(size.height)")
 
         // The cap this function exists for: geometry backing store should stay
         // near the 3.3 MP budget.
@@ -1288,6 +1292,432 @@ func testDashPhaseSeam() {
     print("  PASSED")
 }
 
+// MARK: - Alert envelope boundary precision
+
+func testAlertEnvelopeBoundaries() {
+    section("alertEnvelope() exact boundaries")
+
+    let eps = 1e-9
+    let loop = QuantumScene.loopDuration
+
+    // Exact start of window: should be 0
+    check(QuantumScene.alertEnvelope(at: 1.7) == 0.0,
+          "alertEnvelope(1.7) should be 0 at window start")
+
+    // Just inside fade-in
+    let e1 = QuantumScene.alertEnvelope(at: 1.7 + eps)
+    check(e1 > 0.0 && e1 < 1.0, "alertEnvelope just after 1.7 should be in (0,1), got \(e1)")
+
+    // Mid fade-in (0.5 expected at t = 1.7 + 0.06 = 1.76)
+    let e2 = QuantumScene.alertEnvelope(at: 1.76)
+    check(abs(e2 - 0.5) < eps, "alertEnvelope(1.76) should be 0.5, got \(e2)")
+
+    // Hold at 1.0 through the plateau [1.82, 2.85]
+    for t in [1.83, 2.0, 2.4, 2.8] {
+        let e = QuantumScene.alertEnvelope(at: t)
+        check(abs(e - 1.0) < eps, "alertEnvelope(\(t)) should be 1.0, got \(e)")
+    }
+
+    // Mid fade-out: at t = 3.2 - 0.175 = 3.025, envelope = 0.5
+    let e3 = QuantumScene.alertEnvelope(at: 3.025)
+    check(abs(e3 - 0.5) < eps, "alertEnvelope(3.025) should be 0.5, got \(e3)")
+
+    // Late fade-out tapers toward zero
+    let e5 = QuantumScene.alertEnvelope(at: 3.1)
+    check(e5 > 0.0 && e5 < 1.0, "alertEnvelope(3.1) should taper in (0, 1), got \(e5)")
+
+    // Exact end of window: should be 0
+    check(QuantumScene.alertEnvelope(at: 3.2) == 0.0,
+          "alertEnvelope(3.2) should be 0 at window end")
+
+    // Just after window
+    let e4 = QuantumScene.alertEnvelope(at: 3.2 + eps)
+    check(e4 == 0.0, "alertEnvelope(3.2+) should be 0, got \(e4)")
+
+    // Periodicity: same value at t and t + loop
+    for t in [1.75, 2.0, 2.4, 3.1] {
+        check(QuantumScene.alertEnvelope(at: t) == QuantumScene.alertEnvelope(at: t + loop),
+              "alertEnvelope not periodic forward at t=\(t)")
+        check(QuantumScene.alertEnvelope(at: t) == QuantumScene.alertEnvelope(at: t - 2.0 * loop),
+              "alertEnvelope not periodic backward at t=\(t)")
+    }
+
+    // Normalized input wraps: 31.7 == 1.7
+    check(QuantumScene.alertEnvelope(at: 31.7) == QuantumScene.alertEnvelope(at: 1.7),
+          "alertEnvelope should read normalized time")
+
+    print("  PASSED")
+}
+
+// MARK: - wrapDrift with zero speed
+
+func testWrapDriftZeroSpeed() {
+    section("wrapDrift() with speed = 0")
+
+    let loop = QuantumScene.loopDuration
+    // Bases within [0, 1) — the domain the scene feeds (rand() outputs). With
+    // speed 0 the position is the base itself for any time.
+    let bases: [Double] = [0.0, 0.1, 0.5, 0.9]
+
+    for base in bases {
+        for t in [0.0, 7.5, 15.0, 22.5, 30.0, 37.5, -7.5] {
+            let v = QuantumScene.wrapDrift(base: base, speed: 0, time: t)
+            check(v == base,
+                  "wrapDrift(base: \(base), speed: 0, t=\(t)) should be base (\(base)), got \(v)")
+        }
+
+        // Periodicity still holds
+        for t in [0.0, 7.5, 15.0] {
+            check(QuantumScene.wrapDrift(base: base, speed: 0, time: t) ==
+                  QuantumScene.wrapDrift(base: base, speed: 0, time: t + loop),
+                  "wrapDrift speed 0 not periodic at t=\(t)")
+        }
+    }
+
+    print("  PASSED")
+}
+
+// MARK: - swayDrift with zero speed
+
+func testSwayDriftZeroSpeed() {
+    section("swayDrift() with speed = 0")
+
+    let loop = QuantumScene.loopDuration
+    let bases: [Double] = [0.0, 0.1, 0.5, 0.9]
+
+    for base in bases {
+        // With speed 0, output should always equal base
+        for t in [0.0, 7.5, 15.0, 22.5, 30.0, 37.5, -7.5] {
+            let v = QuantumScene.swayDrift(base: base, speed: 0.0, time: t)
+            check(abs(v - base) < 1e-9,
+                  "swayDrift(base: \(base), speed: 0, t=\(t)) should be base (\(base)), got \(v)")
+        }
+
+        // Periodicity still holds
+        for t in [0.0, 7.5, 15.0] {
+            check(QuantumScene.swayDrift(base: base, speed: 0.0, time: t) ==
+                  QuantumScene.swayDrift(base: base, speed: 0.0, time: t + loop),
+                  "swayDrift speed 0 not periodic at t=\(t)")
+        }
+    }
+
+    print("  PASSED")
+}
+
+// MARK: - normalizedTime exact boundaries
+
+func testNormalizedTimeExactBoundaries() {
+    section("normalizedTime() exact loop boundaries")
+
+    let loop = QuantumScene.loopDuration
+
+    // Exact multiples of loopDuration should map to 0
+    check(QuantumScene.normalizedTime(0) == 0.0, "normalizedTime(0) == 0")
+    check(QuantumScene.normalizedTime(loop) == 0.0, "normalizedTime(loop) == 0")
+    check(QuantumScene.normalizedTime(2.0 * loop) == 0.0, "normalizedTime(2*loop) == 0")
+    check(QuantumScene.normalizedTime(-loop) == 0.0, "normalizedTime(-loop) == 0")
+    check(QuantumScene.normalizedTime(-2.0 * loop) == 0.0, "normalizedTime(-2*loop) == 0")
+
+    // Values just below loop should map to just below loop
+    let justBelow = loop - 1e-10
+    let result = QuantumScene.normalizedTime(justBelow)
+    check(abs(result - justBelow) < 1e-9,
+          "normalizedTime(loop - eps) should be near loop, got \(result)")
+
+    // Values just above 0 should map to just above 0
+    let justAbove = 1e-10
+    let result2 = QuantumScene.normalizedTime(justAbove)
+    check(abs(result2 - justAbove) < 1e-9,
+          "normalizedTime(eps) should be near 0, got \(result2)")
+
+    // Negative values just below 0
+    let negJustBelow = -1e-10
+    let result3 = QuantumScene.normalizedTime(negJustBelow)
+    check(abs(result3 - (loop - 1e-10)) < 1e-9,
+          "normalizedTime(-eps) should be near loop, got \(result3)")
+
+    print("  PASSED")
+}
+
+// MARK: - baseCamera exact boundaries
+
+func testBaseCameraExactBoundaries() {
+    section("baseCamera() exact boundaries and edge cases")
+
+    let loop = QuantumScene.loopDuration
+    let scales: [CGFloat] = [1.0, 100.0, 300.0, 982.0, 1200.0, 2880.0]
+
+    for scale in scales {
+        // t=0 and t=loop must be identical (seam)
+        let atZero = QuantumScene.baseCamera(at: 0.0, scale: scale)
+        let atLoop = QuantumScene.baseCamera(at: loop, scale: scale)
+        check(atZero == atLoop, "baseCamera not periodic at t=0/loop (scale \(scale))")
+
+        // t just before loop and t just after 0 should be close (seam continuity)
+        let frame = 1.0 / 30.0
+        let beforeLoop = QuantumScene.baseCamera(at: loop - frame, scale: scale)
+        let afterZero = QuantumScene.baseCamera(at: frame, scale: scale)
+        let breathGap = abs(beforeLoop.breath - afterZero.breath)
+        let driftXGap = abs(beforeLoop.driftX - afterZero.driftX)
+        let driftYGap = abs(beforeLoop.driftY - afterZero.driftY)
+        check(breathGap < 0.01, "baseCamera breath seam gap too large: \(breathGap)")
+        check(driftXGap < scale * 0.001, "baseCamera driftX seam gap too large: \(driftXGap)")
+        check(driftYGap < scale * 0.001, "baseCamera driftY seam gap too large: \(driftYGap)")
+
+        // Breath should always be in valid range: 1.002 ± 0.003 → [0.999, 1.005]
+        for t in stride(from: 0.0, to: loop, by: 0.5) {
+            let cam = QuantumScene.baseCamera(at: t, scale: scale)
+            check(cam.breath >= 0.999 && cam.breath <= 1.005,
+                  "breath out of range at t=\(t) scale=\(scale): \(cam.breath)")
+        }
+
+        // Drift bounds: sin/cos × scale × fixed factor
+        for t in stride(from: 0.0, to: loop, by: 0.5) {
+            let cam = QuantumScene.baseCamera(at: t, scale: scale)
+            check(abs(cam.driftX) <= scale * 0.0013 + 1e-6,
+                  "driftX out of range at t=\(t) scale=\(scale): \(cam.driftX)")
+            check(abs(cam.driftY) <= scale * 0.0009 + 1e-6,
+                  "driftY out of range at t=\(t) scale=\(scale): \(cam.driftY)")
+        }
+    }
+
+    print("  PASSED")
+}
+
+// MARK: - dashPhase monotonicity and zero cycles
+
+func testDashPhaseMonotonicity() {
+    section("dashPhase() monotonicity and zero cycles")
+
+    let loop = QuantumScene.loopDuration
+    let periods: [CGFloat] = [12.0, 15.6, 16.8, 22.8]
+    let cyclesSet: [Double] = [0, 8, 13, 20, 39]
+
+    for period in periods {
+        for cycles in cyclesSet {
+            // Zero cycles: phase should always be 0
+            if cycles == 0 {
+                for t in [0.0, 7.5, 15.0, 22.5, 30.0, 37.5] {
+                    let p = QuantumScene.dashPhase(t, period: period, cycles: 0)
+                    check(abs(p) < 1e-9, "dashPhase with cycles=0 should be 0 at t=\(t), got \(p)")
+                }
+                continue
+            }
+
+            // Monotonic increase within the loop
+            var prev: CGFloat = -1.0
+            for step in 0...30 {
+                let t = loop * Double(step) / 30.0
+                let p = QuantumScene.dashPhase(t, period: period, cycles: cycles)
+                if step > 0 {
+                    check(p >= prev - 1e-9,
+                          "dashPhase should be monotonic: \(prev) -> \(p) at step \(step)")
+                }
+                prev = p
+            }
+
+            // Phase at t=loop should be an integer multiple of period (seam)
+            let atLoop = QuantumScene.dashPhase(loop, period: period, cycles: cycles)
+            let expectedLoopPhase = period * CGFloat(cycles)
+            check(abs(atLoop - expectedLoopPhase) < 1e-6,
+                  "dashPhase at loop should be period*cycles, got \(atLoop) vs \(expectedLoopPhase)")
+
+            // Negative time
+            for t in [-7.5, -15.0, -30.0] {
+                let p = QuantumScene.dashPhase(t, period: period, cycles: cycles)
+                check(p.isFinite, "dashPhase should be finite for negative t=\(t)")
+            }
+        }
+    }
+
+    print("  PASSED")
+}
+
+// MARK: - Chrono equality operator
+
+func testChronoEquality() {
+    section("Chrono equality operator")
+
+    // Synthetic chrono at same time should be equal
+    let c1 = QuantumScene.chrono(nil, time: 7.5)
+    let c2 = QuantumScene.chrono(nil, time: 7.5)
+    check(c1 == c2, "chrono(nil, 7.5) should equal itself")
+
+    // Different times should not be equal
+    let c3 = QuantumScene.chrono(nil, time: 7.5)
+    let c4 = QuantumScene.chrono(nil, time: 8.0)
+    check(c3 != c4, "chrono at 7.5 and 8.0 should differ")
+    check(c3.second != c4.second || c3.minute != c4.minute,
+          "chrono at 7.5 and 8.0 should differ in the seconds field")
+
+    // Wall clock chrono at same instant should be equal
+    let date = Date(timeIntervalSince1970: 1_792_471_020 + 7.5)
+    let wc1 = QuantumScene.chrono(date, time: 0)
+    let wc2 = QuantumScene.chrono(date, time: 12_345.0)  // synthetic ignored
+    check(wc1 == wc2, "chrono with same wall clock should be equal regardless of synthetic time")
+
+    // Components should be valid
+    check(c1.hour >= 0 && c1.hour < 24, "hour in range")
+    check(c1.minute >= 0 && c1.minute < 60, "minute in range")
+    check(c1.second >= 0 && c1.second < 60, "second in range")
+    check(c1.secondsOfDay >= 0 && c1.secondsOfDay < 86_400, "secondsOfDay in range")
+    check(c1.fraction >= 0.0 && c1.fraction < 1.0, "fraction in range")
+    check(!c1.hash.isEmpty, "hash not empty")
+    check(!c1.zone.isEmpty, "zone not empty")
+
+    print("  PASSED")
+}
+
+// MARK: - Render zero/negative size
+
+func testRenderEdgeSizes() {
+    section("render() with edge case sizes")
+
+    // Zero size - should not crash
+    let zeroSize = CGSize(width: 0, height: 0)
+    if let ctx = CGContext(data: nil, width: 0, height: 0,
+                           bitsPerComponent: 8, bytesPerRow: 0,
+                           space: CGColorSpaceCreateDeviceRGB(),
+                           bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) {
+        QuantumScene.render(ctx, size: zeroSize, time: 0.0)
+        // Just verify no crash
+    }
+
+    // Very small size
+    let tinySize = CGSize(width: 1, height: 1)
+    if let ctx = CGContext(data: nil, width: 1, height: 1,
+                           bitsPerComponent: 8, bytesPerRow: 0,
+                           space: CGColorSpaceCreateDeviceRGB(),
+                           bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) {
+        ctx.clear(CGRect(origin: .zero, size: tinySize))
+        QuantumScene.render(ctx, size: tinySize, time: 0.0)
+        QuantumScene.renderOverlayGeometry(ctx, size: tinySize, time: 0.0)
+        QuantumScene.renderOverlayText(ctx, size: tinySize, time: 0.0)
+        _ = ctx.makeImage()
+    }
+
+    // Very tall/narrow and wide/short
+    let tallSize = CGSize(width: 100, height: 2000)
+    let wideSize = CGSize(width: 2000, height: 100)
+
+    for size in [tallSize, wideSize] {
+        if let ctx = CGContext(data: nil, width: Int(size.width), height: Int(size.height),
+                               bitsPerComponent: 8, bytesPerRow: 0,
+                               space: CGColorSpaceCreateDeviceRGB(),
+                               bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) {
+            ctx.clear(CGRect(origin: .zero, size: size))
+            QuantumScene.render(ctx, size: size, time: 0.0)
+            _ = ctx.makeImage()
+        }
+    }
+
+    print("  PASSED")
+}
+
+// MARK: - overlayScale edge cases
+
+func testOverlayScaleEdgeCases() {
+    section("overlayScale() edge cases")
+
+    // Sub-1 backingScale passes through: the cap is the native scale, so a
+    // sub-1 backing scale yields a sub-1 scale (out of contract but stable).
+    let scale1 = QuantumScene.overlayScale(for: CGSize(width: 1000, height: 1000), backingScale: 0.5)
+    check(scale1 == 0.5, "overlayScale should equal a sub-1 backingScale, got \(scale1)")
+
+    // backingScale exactly 1 with headroom under the budget: capped at 1
+    let scale2 = QuantumScene.overlayScale(for: CGSize(width: 1000, height: 1000), backingScale: 1.0)
+    check(scale2 == 1.0, "overlayScale should be 1 when backingScale is 1, got \(scale2)")
+
+    // Huge canvas: budget wins, scale shrinks below 1 (documented behaviour)
+    let hugeSize = CGSize(width: 8000, height: 6000)
+    let scale3 = QuantumScene.overlayScale(for: hugeSize, backingScale: 3.0)
+    check(scale3 > 0.0 && scale3 < 1.0,
+          "overlayScale should shrink below 1 for huge canvases, got \(scale3)")
+    let mp3 = Double(hugeSize.width * hugeSize.height) * pow(Double(scale3), 2) / 1_000_000
+    check(mp3 <= 3.4, "huge-canvas backing store should respect the budget, got \(mp3) MP")
+
+    // Tiny canvas: ideal is large, backingScale caps it
+    let scale4 = QuantumScene.overlayScale(for: CGSize(width: 1, height: 1), backingScale: 3.0)
+    check(scale4 == 3.0, "overlayScale should equal backingScale for tiny canvases, got \(scale4)")
+
+    // Exactly at the 3.3 MP crossover the scale is 1.0
+    let scale5 = QuantumScene.overlayScale(for: CGSize(width: 3000, height: 1100), backingScale: 1.0)
+    check(scale5 == 1.0, "overlayScale should be exactly 1.0 at the 3.3 MP crossover, got \(scale5)")
+
+    // Just under the crossover: still capped by backingScale 1.0
+    let scale6 = QuantumScene.overlayScale(for: CGSize(width: 2990, height: 1100), backingScale: 1.0)
+    check(scale6 == 1.0, "overlayScale should cap at backingScale, got \(scale6)")
+
+    print("  PASSED")
+}
+
+// MARK: - dashPhase zero period (defensive)
+
+func testDashPhaseEdgeCases() {
+    section("dashPhase() edge cases")
+
+    let loop = QuantumScene.loopDuration
+
+    // Period approaching zero (should not crash, result should be 0 or finite)
+    let p1 = QuantumScene.dashPhase(7.5, period: 0.001, cycles: 10)
+    check(p1.isFinite, "dashPhase with tiny period should be finite")
+
+    // Very large period
+    let p2 = QuantumScene.dashPhase(7.5, period: 1_000_000.0, cycles: 1)
+    check(p2.isFinite, "dashPhase with huge period should be finite")
+
+    // Negative period (should behave like positive)
+    let p3 = QuantumScene.dashPhase(7.5, period: -12.0, cycles: 8)
+    let p4 = QuantumScene.dashPhase(7.5, period: 12.0, cycles: 8)
+    check(abs(p3 - p4) < 1e-6 || abs(p3 - (p4 - 12.0 * 8)) < 1e-6,
+          "dashPhase with negative period should match positive modulo")
+
+    // Negative cycles
+    let p5 = QuantumScene.dashPhase(7.5, period: 12.0, cycles: -8)
+    let p6 = QuantumScene.dashPhase(7.5, period: 12.0, cycles: 8)
+    check(abs(p5 - (-p6)) < 1e-6 || abs(p5 - (p6 - 12.0 * 8)) < 1e-6,
+          "dashPhase with negative cycles should be negated")
+
+    // Time exactly at loop boundary with various period/cycles
+    for period in [1.0, 2.5, 15.0, 30.0] {
+        for cycles in [0.5, 1.0, 2.0, 10.0] {
+            let atZero = QuantumScene.dashPhase(0, period: period, cycles: cycles)
+            let atLoop = QuantumScene.dashPhase(loop, period: period, cycles: cycles)
+            // The difference should be an integer multiple of period
+            let diff = (atLoop - atZero).truncatingRemainder(dividingBy: period)
+            check(abs(diff) < 1e-6 || abs(diff - period) < 1e-6,
+                  "dashPhase seam continuity failed for period=\(period) cycles=\(cycles): diff=\(diff)")
+        }
+    }
+
+    print("  PASSED")
+}
+
+// MARK: - zoneLabel via chrono (indirect test)
+
+func testZoneLabel() {
+    section("zoneLabel() via chrono()")
+
+    // Synthetic time uses UTC calendar
+    for t in [0.0, 7.5, 15.0, 22.5, 30.0] {
+        let c = QuantumScene.chrono(nil, time: t)
+        check(c.zone == "UTC", "synthetic chrono zone should be UTC at t=\(t), got \(c.zone)")
+    }
+
+    // Wall clock uses local time zone
+    // We can't control the runner's TZ, but zone should never be empty
+    let date = Date(timeIntervalSince1970: 1_792_471_020 + 7.5)
+    let wc = QuantumScene.chrono(date, time: 0)
+    check(!wc.zone.isEmpty, "wall clock zone should not be empty")
+    // Zone should be "UTC" or "UTC±HH:MM" format
+    let zonePattern = try! NSRegularExpression(pattern: "^UTC([+-]\\d{2}:\\d{2})?$")
+    let range = NSRange(location: 0, length: wc.zone.utf16.count)
+    check(zonePattern.firstMatch(in: wc.zone, options: [], range: range) != nil,
+          "zone label should match UTC or UTC±HH:MM format, got \(wc.zone)")
+
+    print("  PASSED")
+}
+
 // MARK: - Main test runner
 
 print("=== QuantumScene Unit Tests ===\n")
@@ -1302,8 +1732,12 @@ testChronoNegativeTimes()
 testChronoNormalization()
 testNormalizedTimeWrapping()
 testWrapDriftPeriodicity()
+testWrapDriftZeroSpeed()
 testSwayDriftSeamContinuity()
+testSwayDriftZeroSpeed()
+testNormalizedTimeExactBoundaries()
 testOverlayScaleLogic()
+testOverlayScaleEdgeCases()
 testTextWidthLogic()
 testRenderSmoke()
 testRenderWithBaseImage()
@@ -1314,6 +1748,7 @@ testRenderAtVariousTimes()
 testAlertCycle()
 testAlertVsIdle()
 testAlertWindowPeriodicity()
+testAlertEnvelopeBoundaries()
 testTimeNormalization()
 testEnergyRings()
 testCorePulseRings()
@@ -1321,6 +1756,14 @@ testAlertBoundaryTimes()
 testThreatBadge()
 testWallTracers()
 testLensFlare()
+testBaseCamera()
+testBaseCameraExactBoundaries()
+testDashPhaseSeam()
+testDashPhaseMonotonicity()
+testDashPhaseEdgeCases()
+testChronoEquality()
+testRenderEdgeSizes()
+testZoneLabel()
 
 print("\n=== \(checks - failures)/\(checks) checks passed ===")
 
