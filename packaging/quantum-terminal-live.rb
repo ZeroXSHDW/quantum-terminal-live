@@ -1,6 +1,9 @@
 cask "quantum-terminal-live" do
-  version "3.1.2"
+  version "3.2.0"
   sha256 "5b71b4b9a848bb3a4dfba3311d1d388bd900db3b8ca3184edbe49803a59b877e"
+  # NOTE: sha256 is stale until the v3.2.0 DMG is rebuilt on macOS; refresh by
+  # running `brew styles` against the newly tagged release or by extracting
+  # the sha256 from the built `.dmg` and updating this line.
 
   url "https://github.com/ZeroXSHDW/quantum-terminal-live/releases/download/v#{version}/Quantum-Terminal-Live-#{version}.dmg"
   name "Quantum Terminal Live"

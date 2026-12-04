@@ -1,6 +1,6 @@
 # Quantum Terminal Live
 
-![Version](https://img.shields.io/badge/version-1.0.0-blue) ![License](https://img.shields.io/badge/license-MIT-green)
+![Version](https://img.shields.io/badge/version-3.2.0-blue) ![License](https://img.shields.io/badge/license-MIT-green)
 
 <p align="center"><img src="https://raw.githubusercontent.com/ZeroXSHDW/ZeroXSHDW/main/assets/zerodev-banner.svg" alt="ZeroDevLLC 3D cyber theme" width="100%"/></p>
 
@@ -32,7 +32,7 @@ See project documentation and source for usage instructions.
 
 ## Version
 
-Current stable release: `1.0.0`
+Current stable release: `3.2.0`
 
 ## License
 

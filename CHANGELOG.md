@@ -14,7 +14,7 @@ ships a seamless 30-second 8K loop.
 - Docs: Stripe setup and link wiring marked complete; documented the one
   remaining manual step (post-payment redirect to `success.html`).
 
-## [Unreleased]
+## [3.2.0] — 2026-12-04
 ### Fixed
 - Loop-seam integrity: several animated terms advanced at fractional loop
   rates and snapped at the 30-second wrap (near-field bokeh, depth dust,
@@ -40,6 +40,15 @@ ships a seamless 30-second 8K loop.
 - CI runs the QuantumScene unit-test suite; `make test` added (it was listed
   in .PHONY but had no rule).
 - `Makefile` bench target no longer compiles unused QuantumArtwork.swift.
+
+### Added
+- Live checkout: wired the active Stripe Payment Link
+  (`https://buy.stripe.com/fZu4gA5KUdlP40deDr14403`, product "QUANTUM TERMINAL
+  LIVE", €5.00 EUR) into the storefront, showcase, and README badge.
+- Relabelled price $5 → €5 to match the EUR-denominated Stripe product.
+### Changed
+- Docs: Stripe setup and link wiring marked complete; documented the one
+  remaining manual step (post-payment redirect to `success.html`).
 
 ## [3.1.1] — 2026-10-20
 ...
