@@ -5,8 +5,8 @@ import ImageIO
 import IOKit.ps
 import CoreGraphics
 
-/// Seconds since the last keyboard/mouse/tablet event across the combined
-/// session. Used for idle dimming and the activity-reactive rain.
+/// Seconds since the last keyboard event across the combined session.
+/// Used for idle dimming and the activity-reactive rain.
 ///
 /// Note: CGEventSource.secondsSinceLastEventType does not provide a single
 /// event type that covers all input. We track .keyDown as a reasonable
