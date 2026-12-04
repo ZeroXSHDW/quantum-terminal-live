@@ -64,10 +64,26 @@ sys.exit(0 if ok else 1)
 PY
 
 echo "== plist =="
-if command -v plutil >/dev/null 2>&1; then
-  plutil -lint Sources/Info.plist
+if command -v plutil >/dev/null 2>&1 && plutil -lint Sources/Info.plist; then
+  :
 else
-  note "plutil unavailable; skipped"
+  # Non-Apple plutil implementations (e.g. on Linux) may be missing or fail
+  # even on valid XML plists; fall back to a portable Python check so a broken
+  # lint tool never masks a real plist error (plistlib fails on bad plists too).
+  note "plutil unavailable or incompatible; using python3 plistlib"
+  python3 - <<'PY'
+import pathlib, plistlib, sys
+ok = True
+for path in sorted(pathlib.Path("Sources").glob("*.plist")):
+    try:
+        with path.open("rb") as fh:
+            plistlib.load(fh)
+        print(f"  ok {path} (plistlib)")
+    except Exception as exc:
+        print(f"  ERROR: {path}: {exc}", file=sys.stderr)
+        ok = False
+sys.exit(0 if ok else 1)
+PY
 fi
 
 echo "== absolute user paths =="
