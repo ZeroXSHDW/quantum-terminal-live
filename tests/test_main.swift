@@ -1795,6 +1795,25 @@ func testDashPhaseEdgeCases() {
     print("  PASSED")
 }
 
+// MARK: - dashPhase negative period handling
+
+func testDashPhaseNegativePeriod() {
+    section("dashPhase() handles negative period correctly")
+
+    // Negative period should produce same results as positive period
+    // when normalized modulo the period length.
+    let p1 = QuantumScene.dashPhase(7.5, period: -1.0, cycles: 1)
+    let p2 = QuantumScene.dashPhase(7.5, period: 1.0, cycles: 1)
+    check(abs(p1 - p2) < 1e-9,
+          "dashPhase with period -1.0 should match period 1.0, got \(p1) vs \(p2)")
+
+    // Negative period with negative cycles should also align
+    let p3 = QuantumScene.dashPhase(7.5, period: -2.0, cycles: -1)
+    let p4 = QuantumScene.dashPhase(7.5, period: 2.0, cycles: 1)
+    check(abs(p3 - p4) < 1e-9,
+          "dashPhase with period -2.0/cycles -1 should match period 2.0/cycles 1, got \(p3) vs \(p4)")
+}
+
 // MARK: - zoneLabel via chrono (indirect test)
 
 func testZoneLabel() {

@@ -89,7 +89,7 @@ enum QuantumScene {
     /// the period itself keeps dashed strokes at identical positions at t=0 and
     /// t=loopDuration. Internal so the test target can verify the guarantee.
     static func dashPhase(_ time: Double, period: CGFloat, cycles: Double) -> CGFloat {
-        CGFloat(time / loopDuration * cycles) * period
+        CGFloat(time / loopDuration * cycles) * abs(period)
     }
 
     // MARK: - Alert schedule
