@@ -403,7 +403,6 @@ enum QuantumScene {
     static let crtLineMinSpacing: Int = 3
     /// CRT raster line alpha.
     static let crtLineAlpha: CGFloat = 0.06
-}
 
     // MARK: - Palette
 
