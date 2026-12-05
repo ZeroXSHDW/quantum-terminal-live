@@ -587,12 +587,6 @@ enum QuantumScene {
     /// heavy vector geometry at a reduced backing scale while keeping text at
     /// full Retina resolution. The movie and preview renderers invoke both
     /// passes back to back into the same context.
-    /// Render the overlay for the given phase (geometry or text).
-    ///
-    /// This function is split into two modes so the live desktop can draw the
-    /// heavy vector geometry at a reduced backing scale while keeping text at
-    /// full Retina resolution. The movie and preview renderers invoke both
-    /// passes back to back into the same context.
     ///
     /// - Parameters:
     ///   ctx:        The graphics context to draw into.
@@ -1764,6 +1758,40 @@ enum QuantumScene {
     /// The total count (130) and per-index modulo patterns ensure the cloud
     /// wraps perfectly at the 30‑second boundary with no visible seam.
     private static func drawParticles(_ ctx: CGContext, size: CGSize, time: Double) {
+        let w = size.width, h = size.height
+        let s = min(w, h)
+
+        // Deterministic particle cloud using sin-based hash for seeding
+        // Each particle's position is derived from its index, ensuring
+        // loop-seam safety without any per-frame state
+        let count = particleCount
+        for i in 0..<count {
+            // Seed values using the sin-based hash function
+            let seed = rand(i * 13 + 42)
+            let fx = seed // base x position (0-1)
+            let fy = rand(i * 17 + 23) // base y position (0-1)
+
+            // Y-drift using swayDrift for loop-seam safe motion
+            let speed = particleBaseSpeed + Double(i % 7) * particleSpeedIncrement
+            let driftY = swayDrift(base: fy, speed: speed, time: time)
+
+            // X-motion: slow sinusoidal drift for gentle left-to-right sway
+            let driftX = CGFloat(sin(time * omega + seed * 6.28)) * s * 0.01
+
+            let x = CGFloat(fx) * w + driftX
+            let y = CGFloat(driftY) * h
+
+            // Alpha pulsates at twice the loop frequency
+            let alpha = 0.02 + 0.10 * CGFloat(sin(time * omega * 2.0 + seed * 6.28))
+
+            // Color alternates between amber (every 9th) and ice
+            let color: CGColor = (i % 9 == 0) ? C.amber : C.ice
+
+            let r = s * 0.0018
+            ctx.setFillColor(a(color, alpha))
+            ctx.fillEllipse(in: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2))
+        }
+    }
 
     // MARK: - Threat pings
 
