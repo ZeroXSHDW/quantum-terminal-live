@@ -404,23 +404,6 @@ enum QuantumScene {
     /// CRT raster line alpha.
     static let crtLineAlpha: CGFloat = 0.06
 
-    // MARK: - Palette
-
-    private enum C {
-        static let black = CGColor(red: 0.002, green: 0.004, blue: 0.003, alpha: 1)
-        static let cyan = CGColor(red: 0.000, green: 1.000, blue: 0.250, alpha: 1)
-        static let ice = CGColor(red: 0.820, green: 1.000, blue: 0.900, alpha: 1)
-        static let blue = CGColor(red: 0.000, green: 0.550, blue: 0.300, alpha: 1)
-        static let violet = CGColor(red: 0.320, green: 1.000, blue: 0.520, alpha: 1)
-        static let red = CGColor(red: 1.000, green: 0.140, blue: 0.400, alpha: 1)
-        static let amber = CGColor(red: 0.800, green: 1.000, blue: 0.300, alpha: 1)
-        static let matrix = CGColor(red: 0.000, green: 1.000, blue: 0.250, alpha: 1)
-    }
-
-    private static func a(_ color: CGColor, _ alpha: CGFloat) -> CGColor {
-        color.copy(alpha: alpha) ?? color
-    }
-
     // MARK: - Entry point
 
     /// Normalize a raw time value to the [0, loopDuration) range.
