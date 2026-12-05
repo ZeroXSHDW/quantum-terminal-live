@@ -237,16 +237,6 @@ enum QuantumScene {
     /// Orbital speed range: 1 to 3 (1 + i % 3).
     static let orbitalSpeedRange: ClosedRange<Double> = 1...3
 
-    // MARK: - Pylon traffic
-
-    /// Pylon strip X positions as fractions of viewport width.
-    static let pylonStripPositions: [(CGFloat, Double, CGColor)] = [
-        (w * 0.110, 1.0, C.cyan),
-        (w * 0.890, -1.0, C.amber),
-        (w * 0.244, 2.0, C.cyan),
-        (w * 0.756, -2.0, C.cyan)
-    ]
-
     // MARK: - Particles
 
     /// Particle count in `drawParticles`.
