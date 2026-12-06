@@ -332,15 +332,6 @@ enum QuantumScene {
         ("03  10.13.37.42   9ms", "10.13.37.42", C.red)
     ]
 
-    // MARK: - Scan sweep
-
-    /// Scan sweep line alpha values and line widths.
-    static let scanSweepLines: [(CGFloat, CGFloat)] = [
-        (h * 0.022, 0.007),
-        (h * 0.006, 0.020),
-        (max(1, h * 0.0011), 0.080)
-    ]
-
     // MARK: - Glitch
 
     /// Glitch cycle period (15 seconds, an integer divisor of loopDuration).
