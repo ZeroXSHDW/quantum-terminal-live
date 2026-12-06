@@ -397,6 +397,14 @@ enum QuantumScene {
     /// CRT raster line alpha.
     static let crtLineAlpha: CGFloat = 0.06
 
+    // MARK: - Activity
+
+    /// Activity level (0.0 to 1.0) for activity-reactive effects.
+    /// Set by QuantumCanvas timer based on idle time; 1.0 means active user input,
+    /// 0.0 means idle for 3+ seconds. Drives the near-bokeh parallax intensity
+    /// and matrix rain head brightness.
+    static var activity: CGFloat = 1.0
+
     // MARK: - Entry point
 
     /// Normalize a raw time value to the [0, loopDuration) range.
