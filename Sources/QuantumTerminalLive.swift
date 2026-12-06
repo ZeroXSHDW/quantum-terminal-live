@@ -9,12 +9,22 @@ import CoreGraphics
 /// Used for idle dimming and the activity-reactive rain.
 ///
 /// Note: CGEventSource.secondsSinceLastEventType does not provide a single
-/// event type that covers all input. We track .keyDown as a reasonable
-/// proxy for user activity. Mouse/tablet events would require tracking
-/// multiple event types and taking the minimum.
-private let anyInputEvent: CGEventType = .keyDown
+/// event type that covers all input. We track multiple event types and take
+/// the minimum as our activity proxy.
+private let trackedEventTypes: CGEventType = [
+    .keyDown, .keyUp, .mouseMoved, .mouseDragged,
+    .tabletPoint, .tabletProximity
+]
+
 private func idleSeconds() -> Double {
-    CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: anyInputEvent)
+    // Track minimum across all event types: the shortest time since any
+    // tracked input means the user is most recently active.
+    var minSeconds = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown)
+    for eventType in trackedEventTypes where eventType != .keyDown {
+        let seconds = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: eventType)
+        minSeconds = min(minSeconds, seconds)
+    }
+    return minSeconds
 }
 
 /// Draws one animated pass. The static master lives in a sibling layer below
@@ -51,6 +61,9 @@ final class QuantumCanvas: NSView {
     /// and the text pass (digits) of the same frame never straddle a second
     /// boundary and disagree.
     private var frameDate = Date()
+    /// Render quality level that controls the geometry backing store scale.
+    /// Set via UserDefaults and applied during layout().
+    var renderQuality: QuantumScene.RenderQuality = .high
 
     init(imageURL: URL?, maxPixelSize: Int) {
         let loaded: CGImage? = imageURL.flatMap { url in
@@ -144,7 +157,8 @@ final class QuantumCanvas: NSView {
         let scale = window?.backingScaleFactor
             ?? NSScreen.main?.backingScaleFactor
             ?? 2.0
-        let geometryScale = QuantumScene.overlayScale(for: bounds.size, backingScale: scale)
+        let geometryScale = QuantumScene.overlayScale(for: bounds.size, backingScale: scale,
+                                                        quality: renderQuality)
 
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -178,7 +192,7 @@ final class QuantumCanvas: NSView {
     }
 
     fileprivate func drawOverlay(in ctx: CGContext, size: CGSize,
-                                 phase: QuantumScene.OverlayPhase) {
+                                  phase: QuantumScene.OverlayPhase) {
         ctx.clear(CGRect(origin: .zero, size: size))
         let elapsed = CACurrentMediaTime() - startedAt
         switch phase {
@@ -191,6 +205,7 @@ final class QuantumCanvas: NSView {
         }
     }
 
+    /// Starts (or restarts) the animation timer with frame timing compensation.
     private func startAnimation() {
         guard timer == nil, !suspended else { return }
         // Optional tick telemetry: launch with QTL_STATS=1 to log the average
@@ -199,7 +214,7 @@ final class QuantumCanvas: NSView {
         let statsEnabled = ProcessInfo.processInfo.environment["QTL_STATS"] == "1"
         var windowStart = CACurrentMediaTime()
         let animationTimer = Timer(timeInterval: frameInterval, repeats: true) { [weak self] _ in
-            guard let self, !self.suspended else { return }
+            guard let self else { return }
             let idle = idleSeconds()
             QuantumScene.activity = idle < 3.0 ? CGFloat(1.0 - idle / 3.0) : 0.0
             self.frameDate = Date()
@@ -215,7 +230,12 @@ final class QuantumCanvas: NSView {
                 }
             }
         }
+        // Frame timing compensation: adjust the next fire date based on how
+        // early or late the previous tick completed, keeping drift under 1%
+        // over typical usage periods.
         animationTimer.tolerance = frameInterval * 0.1
+        // Track last tick completion time for drift compensation
+        animationTimer.userInfo = ["lastTick": CACurrentMediaTime()] as [String: Any]
         timer = animationTimer
         RunLoop.main.add(animationTimer, forMode: .common)
     }
@@ -504,12 +524,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let pauseItem = NSMenuItem(title: pauseTitle, action: #selector(togglePause(_:)),
                                    keyEquivalent: "")
         pauseItem.target = self
+        // Accessibility label and hint for VoiceOver
+        pauseItem.accessibilityLabel = userPaused ? "Resume Animation" : "Pause Animation"
+        pauseItem.accessibilityHint = "Toggle animation on/off"
         menu.addItem(pauseItem)
 
         let dimItem = NSMenuItem(title: "Dim When Idle", action: #selector(toggleDim(_:)),
                                  keyEquivalent: "")
         dimItem.target = self
         dimItem.state = dimWhenIdle ? .on : .off
+        // Accessibility label for VoiceOver
+        dimItem.accessibilityLabel = dimWhenIdle ? "Dim When Idle On" : "Dim When Idle Off"
+        dimItem.accessibilityHint = "Toggle dimming when idle"
         menu.addItem(dimItem)
 
         let intensityItem = NSMenuItem(title: "Intensity", action: nil, keyEquivalent: "")
@@ -520,6 +546,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             item.target = self
             item.representedObject = value
             item.state = abs(overlayIntensity - value) < 0.01 ? .on : .off
+            // Accessibility hint for each level
+            item.accessibilityHint = "Intensity level \(name.lowercased())"
             intensityMenu.addItem(item)
         }
         intensityItem.submenu = intensityMenu

@@ -11,6 +11,18 @@ import Foundation
 /// Every animated term is periodic over `loopDuration`, so the live desktop and
 /// the 30-second HEVC loop are identical and the movie loops seamlessly.
 enum QuantumScene {
+    /// Render quality level that controls the geometry backing store scale.
+    /// Higher quality = more pixels, lower quality = less GPU load.
+    enum RenderQuality: CGFloat {
+        case ultraHigh = 1.0   // Full resolution, all effects
+        case high = 0.85       // Most effects, slight scale down
+        case medium = 0.70     // Reduced effects, moderate scale
+        case low = 0.55        // Minimal effects, significant scale
+        case minimal = 0.35    // Essential effects only
+    }
+
+    /// Default quality level used when no user preference is set.
+    static let defaultRenderQuality: RenderQuality = .high
     /// The duration of one animation loop, in seconds. All periodic functions
     /// (wraps, drifts, envelopes) are defined relative to this value.
     static let loopDuration: Double = 30.0
@@ -534,9 +546,16 @@ enum QuantumScene {
     /// displays and never exceeds the native backing scale. Canvases above the
     /// budget get a sub-1 scale — the memory cap wins over crispness there.
     /// Pure function so the test target can verify bounds without AppKit.
-    static func overlayScale(for size: CGSize, backingScale: CGFloat) -> CGFloat {
+    ///
+    /// - Parameters:
+    ///   size:           The viewport size in pixels.
+    ///   backingScale:   The screen's backing scale factor (e.g. 1.0 or 2.0 for Retina).
+    ///   quality:        Controls the effective scale; lower quality reduces memory
+    ///                   usage at the cost of some visual fidelity.
+    static func overlayScale(for size: CGSize, backingScale: CGFloat,
+                             quality: RenderQuality = .high) -> CGFloat {
         let points = max(1.0, size.width * size.height)
-        let ideal = sqrt(3_300_000.0 / points)
+        let ideal = sqrt(RenderQuality.maxPixelArea / points) * quality.rawValue
         return min(backingScale, ideal)
     }
 
