@@ -433,10 +433,8 @@ enum QuantumScene {
     /// The intrusion-alert window: active during [alertStart, alertEnd) of each
     /// loop. Named constants so the full-screen alert, the DEFCON badge and the
     /// tests read from one definition.
-    static let alertStart: Double = 1.7
-    static let alertEnd: Double = 3.2
-    private static let alertFadeIn: Double = 0.12
-    private static let alertFadeOut: Double = 0.35
+    /// Uses the public alertStart/alertEnd/alertFadeIn/alertFadeOut defined at
+    /// lines 58-65 to ensure a single source of truth.
 
     /// Intrusion-alert envelope in [0, 1]: rises over `alertFadeIn` seconds at
     /// the window start, holds, then falls over `alertFadeOut` seconds before
