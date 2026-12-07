@@ -198,7 +198,9 @@ enum AppIconArt {
                 let major = i % 6 == 0
                 let r0 = outerR * 1.02
                 let r1 = outerR * (major ? 1.085 : 1.058)
-                ctx.setStrokeColor(a(major ? C.green : C.edge, major ? 0.62 : 0.24))
+                let color = major ? C.green : C.edge
+                let alpha = major ? 0.62 : 0.24
+                ctx.setStrokeColor(color.withAlpha(alpha))
                 ctx.setLineWidth(major ? 5 : 2.6)
                 ctx.move(to: CGPoint(x: center.x + CGFloat(cos(ang)) * r0,
                                      y: center.y + CGFloat(sin(ang)) * r0))
