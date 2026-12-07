@@ -60,11 +60,6 @@ enum QuantumScene {
         static let matrix = CGColor(red: 0.000, green: 1.000, blue: 0.250, alpha: 1)
     }
 
-    /// Alpha-adjustment helper: returns a copy of `color` with the given alpha.
-    private static func a(_ color: CGColor, _ alpha: CGFloat) -> CGColor {
-        color.copy(alpha: alpha) ?? color
-    }
-
     // MARK: - Alert schedule constants
 
     /// The intrusion-alert window starts at this fraction of `loopDuration`.
@@ -703,7 +698,7 @@ enum QuantumScene {
         let s = min(size.width, size.height)
         let rays = 28
         ctx.setLineWidth(max(1, s * 0.0005))
-        ctx.setStrokeColor(a(C.matrix, 0.055))
+        ctx.setStrokeColor(C.matrix.withAlpha(0.055))
         let path = CGMutablePath()
         for i in 0..<rays {
             let base = Double(i) / Double(rays) * Double.pi * 2.0
@@ -730,11 +725,11 @@ enum QuantumScene {
         // Vanishing point: a bright core with a soft halo (filled, not shaded,
         // so the large-area glow stays cheap).
         let core = s * 0.020
-        ctx.setFillColor(a(C.matrix, 0.55))
+        ctx.setFillColor(C.matrix.withAlpha(0.55))
         ctx.fillEllipse(in: CGRect(x: center.x - core, y: center.y - core,
                                    width: core * 2, height: core * 2))
         let halo = s * 0.16
-        ctx.setFillColor(a(C.matrix, 0.06))
+        ctx.setFillColor(C.matrix.withAlpha(0.06))
         ctx.fillEllipse(in: CGRect(x: center.x - halo, y: center.y - halo,
                                    width: halo * 2, height: halo * 2))
 
@@ -747,7 +742,7 @@ enum QuantumScene {
             let inset = s * 0.12 * pow(1.46, Double(i) * 1.5)
             let rect = CGRect(x: center.x - inset, y: center.y - inset,
                               width: inset * 2, height: inset * 2)
-            ctx.setStrokeColor(a(C.matrix, 0.015 + 0.05 * u))
+            ctx.setStrokeColor(C.matrix.withAlpha(0.015 + 0.05 * u))
             ctx.stroke(rect)
         }
     }
@@ -763,7 +758,7 @@ enum QuantumScene {
             (34, s * 0.0022, 0.55, 0.11)
         ]
         for (count, dot, speed, alpha) in layers {
-            ctx.setFillColor(a(C.matrix, alpha))
+            ctx.setFillColor(C.matrix.withAlpha(alpha))
             for i in 0..<count {
                 let fx = rand(i * 3 + 1)
                 let fy = rand(i * 7 + 2)
@@ -811,7 +806,7 @@ enum QuantumScene {
 
                 let head = String(matrixGlyphs[headIndex])
                 drawLabel(ctx, head, at: CGPoint(x: x - advance * 0.5, y: headY),
-                          size: fontSize, color: a(C.matrix, min(0.75, headAlphaBoost)),
+                          size: fontSize, color: C.matrix.withAlpha(min(0.75, headAlphaBoost)),
                           rightAligned: false, kern: 0)
                 for k in 1...trailCount {
                     let gi = (headIndex + k * 13) % matrixGlyphs.count
@@ -820,7 +815,7 @@ enum QuantumScene {
                     let fade = CGFloat(k) / CGFloat(trailCount + 1)
                     let alpha = headAlphaBoost * (1.0 - fade) * (1.0 - fade)
                     drawLabel(ctx, glyph, at: CGPoint(x: x - advance * 0.5, y: gy),
-                              size: fontSize, color: a(C.matrix, alpha),
+                              size: fontSize, color: C.matrix.withAlpha(alpha),
                               rightAligned: false, kern: 0)
                 }
             }
@@ -841,7 +836,7 @@ enum QuantumScene {
             let cycles = 3 + Int(rand(i * 71) * 5.0)
             let tw = 0.5 + 0.5 * sin(time * omega * Double(cycles) + rand(i * 61) * 6.28)
             let r = s * (0.0008 + 0.0012 * rand(i * 67))
-            ctx.setFillColor(a(C.matrix, CGFloat(0.02 + 0.10 * tw)))
+            ctx.setFillColor(C.matrix.withAlpha(CGFloat(0.02 + 0.10 * tw)))
             ctx.fill(CGRect(x: x, y: y, width: r * 2, height: r * 2))
         }
     }
@@ -861,7 +856,7 @@ enum QuantumScene {
             let y = CGFloat(py) * h
             let r = s * (0.035 + 0.030 * fz)
             let alpha = 0.006 + 0.012 * fz
-            ctx.setFillColor(a(C.matrix, CGFloat(alpha)))
+            ctx.setFillColor(C.matrix.withAlpha(CGFloat(alpha)))
             ctx.fillEllipse(in: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2))
         }
     }
@@ -882,7 +877,7 @@ enum QuantumScene {
                                      y: center.y + sin(a) * outer))
         }
         path.closeSubpath()
-        ctx.setFillColor(a(C.matrix, 0.028))
+        ctx.setFillColor(C.matrix.withAlpha(0.028))
         ctx.addPath(path)
         ctx.fillPath()
     }
@@ -904,7 +899,7 @@ enum QuantumScene {
             let r = s * (0.018 + 0.042 * activity)
             // Activity-driven brightness: surges up to ~0.18 when active
             let alpha = min(0.19, 0.04 + activity * 0.12)
-            ctx.setFillColor(a(C.matrix, alpha))
+            ctx.setFillColor(C.matrix.withAlpha(alpha))
             ctx.fillEllipse(in: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2))
         }
     }
@@ -916,10 +911,10 @@ enum QuantumScene {
         let s = min(size.width, size.height)
         let ec = CGPoint(x: center.x - s * 0.07, y: center.y + s * 0.035)
         let r = s * 0.23
-        ctx.setStrokeColor(a(C.matrix, 0.028))
+        ctx.setStrokeColor(C.matrix.withAlpha(0.028))
         ctx.setLineWidth(max(1, s * 0.0006))
         ctx.strokeEllipse(in: CGRect(x: ec.x - r, y: ec.y - r, width: r * 2, height: r * 2))
-        ctx.setStrokeColor(a(C.matrix, 0.05))
+        ctx.setStrokeColor(C.matrix.withAlpha(0.05))
         ctx.setLineWidth(max(1, s * 0.0008))
         // Eight full dash pattern periods per loop keeps the sweep seamless.
         ctx.setLineDash(phase: dashPhase(time, period: s * 0.014, cycles: 8),
@@ -962,10 +957,10 @@ enum QuantumScene {
         if phase == .geometry {
             ctx.saveGState()
             ctx.setBlendMode(.normal)
-            ctx.setFillColor(a(C.black, 0.42))
+            ctx.setFillColor(C.black.withAlpha(0.42))
             ctx.fill(rect)
             ctx.setBlendMode(.screen)
-            ctx.setStrokeColor(a(C.matrix, 0.20))
+            ctx.setStrokeColor(C.matrix.withAlpha(0.20))
             ctx.setLineWidth(max(1, s * 0.0006))
             ctx.stroke(rect)
             ctx.restoreGState()
@@ -974,21 +969,21 @@ enum QuantumScene {
 
         let tx = x0 + margin
         drawLabel(ctx, "MEMDUMP 0x7F3A", at: CGPoint(x: tx, y: rect.maxY - margin - micro * 0.6),
-                  size: micro, color: a(C.matrix, 0.50), rightAligned: false, kern: kern)
+                  size: micro, color: C.matrix.withAlpha(0.50), rightAligned: false, kern: kern)
         let bytesPerRow = 8
         let addrW = textWidth("0000 ", size: micro * 0.9, kern: kern)
         for r in 0..<3 {
             let y = rect.maxY - margin - micro * 2.2 - CGFloat(r) * micro * 1.5
             let addr = 0x7F3A + r * bytesPerRow
             drawLabel(ctx, String(format: "%04X", addr), at: CGPoint(x: tx, y: y),
-                      size: micro * 0.9, color: a(C.ice, 0.22), rightAligned: false, kern: kern)
+                      size: micro * 0.9, color: C.ice.withAlpha(0.22), rightAligned: false, kern: kern)
             var hex = ""
             for b in 0..<bytesPerRow {
                 let v = (Int((time / loopDuration) * 256.0) + addr + b * 13) % 256
                 hex += String(format: "%02X ", v)
             }
             drawLabel(ctx, hex, at: CGPoint(x: tx + addrW, y: y), size: micro * 0.9,
-                      color: a(C.matrix, 0.32), rightAligned: false, kern: kern)
+                      color: C.matrix.withAlpha(0.32), rightAligned: false, kern: kern)
         }
     }
 
@@ -1030,7 +1025,7 @@ enum QuantumScene {
         ]
 
         if phase == .geometry {
-            ctx.setStrokeColor(a(C.blue, 0.10))
+            ctx.setStrokeColor(C.blue.withAlpha(0.10))
             ctx.setLineWidth(max(1, s * 0.0005))
             ctx.move(to: CGPoint(x: x - s * 0.17, y: baseY - micro * 0.4))
             ctx.addLine(to: CGPoint(x: x, y: baseY - micro * 0.4))
@@ -1039,7 +1034,7 @@ enum QuantumScene {
         }
 
         drawLabel(ctx, "PROC // SENTRY", at: CGPoint(x: x, y: baseY), size: micro * 0.9,
-                  color: a(C.ice, 0.26), rightAligned: true, kern: kern)
+                  color: C.ice.withAlpha(0.26), rightAligned: true, kern: kern)
         let start = Int(time / 3.0) % procs.count
         for i in 0..<3 {
             let p = procs[(start + i) % procs.count]
@@ -1066,18 +1061,18 @@ enum QuantumScene {
         ctx.setBlendMode(.screen)
 
         // Chromatic aberration: offset red/green/blue channel smears.
-        ctx.setFillColor(a(C.red, 0.025 * env))
+        ctx.setFillColor(C.red.withAlpha(0.025 * env))
         ctx.fill(CGRect(x: -offset, y: 0, width: w + offset, height: h))
-        ctx.setFillColor(a(C.cyan, 0.020 * env))
+        ctx.setFillColor(C.cyan.withAlpha(0.020 * env))
         ctx.fill(CGRect(x: offset, y: 0, width: w + offset, height: h))
 
         for i in 0..<4 {
             let fy = rand(i * 7 + 1 + gi)
             let y = CGFloat(fy) * h
             let bh = s * (0.002 + 0.006 * rand(i * 13 + gi))
-            ctx.setFillColor(a(C.ice, CGFloat(0.06 + 0.10 * rand(i * 17 + gi)) * env))
+            ctx.setFillColor(C.ice.withAlpha(CGFloat(0.06 + 0.10 * rand(i * 17 + gi)) * env))
             ctx.fill(CGRect(x: 0, y: y, width: w, height: bh))
-            ctx.setFillColor(a(C.matrix, 0.045 * env))
+            ctx.setFillColor(C.matrix.withAlpha(0.045 * env))
             ctx.fill(CGRect(x: s * 0.004, y: y - bh * 2.2, width: w, height: bh * 0.5))
         }
         ctx.restoreGState()
@@ -1104,11 +1099,11 @@ enum QuantumScene {
 
         ctx.saveGState()
         ctx.setBlendMode(.screen)
-        ctx.setFillColor(a(C.matrix, 0.028))
+        ctx.setFillColor(C.matrix.withAlpha(0.028))
         ctx.addPath(path)
         ctx.fillPath()
         let hotR = s * 0.014
-        ctx.setFillColor(a(C.ice, 0.09))
+        ctx.setFillColor(C.ice.withAlpha(0.09))
         ctx.fillEllipse(in: CGRect(x: center.x - hotR, y: center.y - hotR,
                                    width: hotR * 2, height: hotR * 2))
         ctx.restoreGState()
@@ -1129,7 +1124,7 @@ enum QuantumScene {
             let p = (pulse + phase).truncatingRemainder(dividingBy: 1.0)
             let r = irisR * (1.0 + p * 2.6)
             let alpha = 0.05 * (1.0 - p)
-            ctx.setStrokeColor(a(C.violet, alpha))
+            ctx.setStrokeColor(C.violet.withAlpha(alpha))
             ctx.setLineWidth(max(1, s * 0.0007))
             ctx.strokeEllipse(in: CGRect(x: center.x - r, y: center.y - r,
                                          width: r * 2, height: r * 2))
@@ -1148,12 +1143,12 @@ enum QuantumScene {
 
         ctx.saveGState()
         ctx.setBlendMode(.screen)
-        ctx.setFillColor(a(C.violet, 0.018 * strength))
+        ctx.setFillColor(C.violet.withAlpha(0.018 * strength))
         ctx.fill(CGRect(x: (size.width - flareW) * 0.5,
                         y: center.y - flareH * 0.5,
                         width: flareW, height: flareH))
         let hotR = s * 0.08
-        ctx.setFillColor(a(C.matrix, 0.045 * strength))
+        ctx.setFillColor(C.matrix.withAlpha(0.045 * strength))
         ctx.fillEllipse(in: CGRect(x: center.x - hotR, y: center.y - hotR,
                                    width: hotR * 2, height: hotR * 2))
         ctx.restoreGState()
@@ -1178,7 +1173,7 @@ enum QuantumScene {
             guard x > -s * 0.06 && x < w + s * 0.06 else { continue }
             let len = s * (0.035 + 0.025 * rand(i * 17))
             let alpha = 0.04 + 0.03 * rand(i * 23)
-            ctx.setFillColor(a(C.cyan, alpha))
+            ctx.setFillColor(C.cyan.withAlpha(alpha))
             let path = CGMutablePath()
             path.move(to: CGPoint(x: x - len * 0.5, y: y))
             path.addLine(to: CGPoint(x: x + len * 0.5, y: y - len * 0.28))
@@ -1205,7 +1200,7 @@ enum QuantumScene {
                 let tx = headX - s * 0.075 * f
                 let ty = headY + s * 0.045 * f
                 let r = s * 0.0016 * (1.0 - f * 0.55)
-                ctx.setFillColor(a(C.ice, CGFloat(0.34 * (1.0 - f))))
+                ctx.setFillColor(C.ice.withAlpha(CGFloat(0.34 * (1.0 - f))))
                 ctx.fillEllipse(in: CGRect(x: tx - r, y: ty - r, width: r * 2, height: r * 2))
             }
         }
@@ -1222,7 +1217,7 @@ enum QuantumScene {
         // Range rings.
         for i in 1...3 {
             let r = radius * CGFloat(i) / 3.0
-            ctx.setStrokeColor(a(C.blue, 0.045))
+            ctx.setStrokeColor(C.blue.withAlpha(0.045))
             ctx.setLineWidth(max(1, h * 0.0006))
             ctx.strokeEllipse(in: CGRect(x: center.x - r, y: center.y - r,
                                          width: r * 2, height: r * 2))
@@ -1230,7 +1225,7 @@ enum QuantumScene {
 
         // Acquisition ring. Thirteen dash pattern periods per loop keeps the
         // rotation seamless at any scale.
-        ctx.setStrokeColor(a(C.cyan, 0.105))
+        ctx.setStrokeColor(C.cyan.withAlpha(0.105))
         ctx.setLineWidth(max(1, h * 0.0009))
         ctx.setLineDash(phase: dashPhase(time, period: s * 0.019, cycles: 13),
                         lengths: [s * 0.005, s * 0.014])
@@ -1244,7 +1239,7 @@ enum QuantumScene {
             let rx = radius * CGFloat(sqrt(max(0.0, 1.0 - k * k)))
             let ry = radius * 0.085 * (1.0 - abs(kk) * 0.45)
             let y = center.y + kk * radius
-            ctx.setStrokeColor(a(C.blue, 0.035))
+            ctx.setStrokeColor(C.blue.withAlpha(0.035))
             ctx.setLineWidth(max(1, h * 0.0005))
             ctx.strokeEllipse(in: CGRect(x: center.x - rx, y: y - ry,
                                          width: rx * 2, height: ry * 2))
@@ -1258,7 +1253,7 @@ enum QuantumScene {
             path.addQuadCurve(to: CGPoint(x: center.x, y: center.y - radius),
                               control: CGPoint(x: center.x + off * 2.0, y: center.y))
             ctx.addPath(path)
-            ctx.setStrokeColor(a(C.blue, 0.028))
+            ctx.setStrokeColor(C.blue.withAlpha(0.028))
             ctx.setLineWidth(max(1, h * 0.0005))
             ctx.strokePath()
         }
@@ -1284,7 +1279,7 @@ enum QuantumScene {
         let wedge = 0.70
         for k in 0..<4 {
             let back = wedge * (CGFloat(k) + 1.0) / 4.0
-            ctx.setFillColor(a(C.cyan, CGFloat(0.055 - Double(k) * 0.012)))
+            ctx.setFillColor(C.cyan.withAlpha(CGFloat(0.055 - Double(k) * 0.012)))
             ctx.beginPath()
             ctx.move(to: center)
             ctx.addArc(center: center, radius: radius,
@@ -1294,7 +1289,7 @@ enum QuantumScene {
             ctx.fillPath()
         }
 
-        ctx.setStrokeColor(a(C.cyan, 0.38))
+        ctx.setStrokeColor(C.cyan.withAlpha(0.38))
         ctx.setLineWidth(max(1.5, h * 0.0015))
         ctx.move(to: center)
         ctx.addLine(to: CGPoint(x: center.x + CGFloat(cos(sweep)) * radius,
@@ -1331,7 +1326,7 @@ enum QuantumScene {
                            y: center.y + CGFloat(sin(lockAngle)) * lockR * 0.92)
         let lockSize = s * 0.021
         let lockPulse = 0.32 + 0.18 * CGFloat((sin(time * omega * 2.0) + 1.0) * 0.5)
-        ctx.setStrokeColor(a(C.red, lockPulse))
+        ctx.setStrokeColor(C.red.withAlpha(lockPulse))
         ctx.setLineWidth(max(1, h * 0.0011))
         for sx in [CGFloat(-1), CGFloat(1)] {
             for sy in [CGFloat(-1), CGFloat(1)] {
@@ -1343,7 +1338,7 @@ enum QuantumScene {
                 ctx.strokePath()
             }
         }
-        ctx.setStrokeColor(a(C.red, lockPulse * 0.5))
+        ctx.setStrokeColor(C.red.withAlpha(lockPulse * 0.5))
         ctx.setLineWidth(max(1, h * 0.0007))
         ctx.move(to: CGPoint(x: lock.x - lockSize * 0.5, y: lock.y))
         ctx.addLine(to: CGPoint(x: lock.x + lockSize * 0.5, y: lock.y))
@@ -1373,9 +1368,9 @@ enum QuantumScene {
         ctx.addPath(path)
         ctx.clip()
         let colors = [
-            a(C.cyan, 0.10),
-            a(C.blue, 0.05),
-            a(C.black, 0.0)
+            C.cyan.withAlpha(0.10),
+            C.blue.withAlpha(0.05),
+            C.black.withAlpha(0.0)
         ] as CFArray
         if let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors,
                               locations: [0.0, 0.45, 1.0]) {
@@ -1388,7 +1383,7 @@ enum QuantumScene {
             let y = bottom + CGFloat(p) * (top - bottom)
             // Bands start bright at the bottom and fade as they rise
             let alpha = CGFloat(0.15 - 0.10 * CGFloat(p))
-            ctx.setStrokeColor(a(C.ice, max(0.05, alpha)))
+            ctx.setStrokeColor(C.ice.withAlpha(max(0.05, alpha)))
             ctx.setLineWidth(max(1, h * 0.0014))
             ctx.move(to: CGPoint(x: center.x - halfBottom, y: y))
             ctx.addLine(to: CGPoint(x: center.x + halfBottom, y: y))
@@ -1397,7 +1392,7 @@ enum QuantumScene {
         ctx.restoreGState()
 
         // Platform impact glow.
-        let glow = [a(C.cyan, 0.20), a(C.blue, 0.05), a(C.black, 0.0)] as CFArray
+        let glow = [C.cyan.withAlpha(0.20), C.blue.withAlpha(0.05), C.black.withAlpha(0.0)] as CFArray
         if let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: glow,
                               locations: [0.0, 0.45, 1.0]) {
             ctx.drawRadialGradient(g,
@@ -1444,7 +1439,7 @@ enum QuantumScene {
             let head = CGPoint(x: center.x + CGFloat(cos(end)) * r,
                                y: center.y + CGFloat(sin(end)) * r)
             let dot = s * 0.0042
-            ctx.setFillColor(a(C.ice, 0.75))
+            ctx.setFillColor(C.ice.withAlpha(0.75))
             ctx.fillEllipse(in: CGRect(x: head.x - dot, y: head.y - dot,
                                        width: dot * 2, height: dot * 2))
             ctx.setFillColor(a(ring.color, 0.22))
@@ -1454,7 +1449,7 @@ enum QuantumScene {
 
         // Slow counter-rotating dashed containment ring. Thirty-nine dash
         // pattern periods per loop keeps the rotation seamless at any scale.
-        ctx.setStrokeColor(a(C.blue, 0.10))
+        ctx.setStrokeColor(C.blue.withAlpha(0.10))
         ctx.setLineWidth(max(1, h * 0.0007))
         ctx.setLineDash(phase: dashPhase(time, period: s * 0.013, cycles: 39),
                         lengths: [s * 0.003, s * 0.010])
@@ -1475,9 +1470,9 @@ enum QuantumScene {
 
         // Bloom: a hot centre fading through the mint ring, breathing slowly.
         let bloom = [
-            a(C.matrix, 0.34 * breath),
-            a(C.violet, 0.16 * breath),
-            a(C.violet, 0.0)
+            C.matrix.withAlpha(0.34 * breath),
+            C.violet.withAlpha(0.16 * breath),
+            C.violet.withAlpha(0.0)
         ] as CFArray
         if let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: bloom,
                               locations: [0.0, 0.38, 1.0]) {
@@ -1491,7 +1486,7 @@ enum QuantumScene {
         for i in 0..<4 {
             let ang = reticleRot + Double(i) * Double.pi * 0.5
             let span = 0.16
-            ctx.setStrokeColor(a(C.cyan, 0.30))
+            ctx.setStrokeColor(C.cyan.withAlpha(0.30))
             ctx.setLineWidth(max(1, h * 0.0011))
             ctx.addArc(center: center, radius: reticleR,
                        startAngle: CGFloat(ang - span), endAngle: CGFloat(ang + span),
@@ -1500,21 +1495,21 @@ enum QuantumScene {
             let tip = CGPoint(x: center.x + CGFloat(cos(ang)) * reticleR,
                               y: center.y + CGFloat(sin(ang)) * reticleR)
             let dot = coreR * 0.035
-            ctx.setFillColor(a(C.ice, 0.45))
+            ctx.setFillColor(C.ice.withAlpha(0.45))
             ctx.fillEllipse(in: CGRect(x: tip.x - dot, y: tip.y - dot,
                                        width: dot * 2, height: dot * 2))
         }
 
         // Integrity ring with a moving scan arc.
         let integrityR = coreR * 2.05
-        ctx.setStrokeColor(a(C.blue, 0.18))
+        ctx.setStrokeColor(C.blue.withAlpha(0.18))
         ctx.setLineWidth(max(1, h * 0.0008))
         ctx.strokeEllipse(in: CGRect(x: center.x - integrityR, y: center.y - integrityR,
                                      width: integrityR * 2, height: integrityR * 2))
         let arcStart = -Double.pi * 0.5 + time * omega * 1.0
         let arcSpan = 1.15 + 0.30 * sin(time * omega * 2.0)
         for (mult, alpha) in [(4.0, 0.05), (2.0, 0.14), (1.0, 0.55)] {
-            ctx.setStrokeColor(a(C.cyan, CGFloat(alpha)))
+            ctx.setStrokeColor(C.cyan.withAlpha(CGFloat(alpha)))
             ctx.setLineWidth(max(1, h * 0.0014 * CGFloat(mult)))
             ctx.addArc(center: center, radius: integrityR,
                        startAngle: CGFloat(arcStart), endAngle: CGFloat(arcStart + arcSpan),
@@ -1527,7 +1522,7 @@ enum QuantumScene {
             let p = ((time / 6.0 + Double(i) * 0.5).truncatingRemainder(dividingBy: 1.0))
             let r = coreR * (1.55 + CGFloat(p) * 2.40)
             let fade = pow(1.0 - p, 2.0)
-            ctx.setStrokeColor(a(C.cyan, CGFloat(0.20 * fade)))
+            ctx.setStrokeColor(C.cyan.withAlpha(CGFloat(0.20 * fade)))
             ctx.setLineWidth(max(1, h * 0.0010))
             ctx.strokeEllipse(in: CGRect(x: center.x - r, y: center.y - r,
                                          width: r * 2, height: r * 2))
@@ -1544,11 +1539,11 @@ enum QuantumScene {
             if i == 0 { hex.move(to: p) } else { hex.addLine(to: p) }
         }
         hex.closeSubpath()
-        ctx.setFillColor(a(C.black, 0.92))
+        ctx.setFillColor(C.black.withAlpha(0.92))
         ctx.addPath(hex)
         ctx.fillPath()
         for (width, alpha) in [(0.008, 0.07), (0.003, 0.20), (0.0014, 0.70)] {
-            ctx.setStrokeColor(a(C.cyan, CGFloat(alpha)))
+            ctx.setStrokeColor(C.cyan.withAlpha(CGFloat(alpha)))
             ctx.setLineWidth(max(1, h * CGFloat(width)))
             ctx.addPath(hex)
             ctx.strokePath()
@@ -1564,7 +1559,7 @@ enum QuantumScene {
             if i == 0 { inner.move(to: p) } else { inner.addLine(to: p) }
         }
         inner.closeSubpath()
-        ctx.setStrokeColor(a(C.violet, 0.52 + 0.16 * pulse))
+        ctx.setStrokeColor(C.violet.withAlpha(0.52 + 0.16 * pulse))
         ctx.setLineWidth(max(1, h * 0.0013))
         ctx.addPath(inner)
         ctx.strokePath()
@@ -1579,7 +1574,7 @@ enum QuantumScene {
             if i == 0 { outerHex.move(to: p) } else { outerHex.addLine(to: p) }
         }
         outerHex.closeSubpath()
-        ctx.setStrokeColor(a(C.violet, 0.30))
+        ctx.setStrokeColor(C.violet.withAlpha(0.30))
         ctx.setLineWidth(max(1, h * 0.0010))
         // Twenty dash pattern periods per loop keeps the rotation seamless.
         ctx.setLineDash(phase: dashPhase(time, period: h * 0.010, cycles: 20),
@@ -1619,7 +1614,7 @@ enum QuantumScene {
 
         // Shackle.
         let shackleR = bodyW * 0.31
-        ctx.setStrokeColor(a(C.ice, 0.88))
+        ctx.setStrokeColor(C.ice.withAlpha(0.88))
         ctx.setLineWidth(max(1.5, coreR * 0.11))
         ctx.addArc(center: CGPoint(x: center.x, y: body.maxY - coreR * 0.02),
                    radius: shackleR,
@@ -1631,11 +1626,11 @@ enum QuantumScene {
         // Body.
         let bodyPath = CGPath(roundedRect: body, cornerWidth: corner,
                               cornerHeight: corner, transform: nil)
-        ctx.setFillColor(a(C.black, 0.96))
+        ctx.setFillColor(C.black.withAlpha(0.96))
         ctx.addPath(bodyPath)
         ctx.fillPath()
         for (width, alpha) in [(0.008, 0.10), (0.0035, 0.30), (0.0015, 0.90)] {
-            ctx.setStrokeColor(a(C.cyan, CGFloat(alpha)))
+            ctx.setStrokeColor(C.cyan.withAlpha(CGFloat(alpha)))
             ctx.setLineWidth(max(1, coreR * CGFloat(width)))
             ctx.addPath(bodyPath)
             ctx.strokePath()
@@ -1644,7 +1639,7 @@ enum QuantumScene {
         // Keyhole.
         let keyR = coreR * 0.115
         let keyCenter = CGPoint(x: center.x, y: body.midY + coreR * 0.055)
-        ctx.setFillColor(a(C.ice, 0.95))
+        ctx.setFillColor(C.ice.withAlpha(0.95))
         ctx.fillEllipse(in: CGRect(x: keyCenter.x - keyR, y: keyCenter.y - keyR,
                                    width: keyR * 2, height: keyR * 2))
         let slot = CGMutablePath()
@@ -1657,7 +1652,7 @@ enum QuantumScene {
         ctx.fillPath()
 
         // Pulse halo.
-        ctx.setStrokeColor(a(C.cyan, 0.18 * pulse))
+        ctx.setStrokeColor(C.cyan.withAlpha(0.18 * pulse))
         ctx.setLineWidth(max(1, s * 0.0012))
         ctx.strokeEllipse(in: CGRect(x: center.x - coreR * 1.95,
                                      y: center.y - coreR * 1.95,
@@ -1862,7 +1857,7 @@ enum QuantumScene {
         let p = (time / 7.5).truncatingRemainder(dividingBy: 1.0)
         let y = h * (1.0 - CGFloat(p))
         for (width, alpha) in [(h * 0.022, 0.007), (h * 0.006, 0.020), (max(1, h * 0.0011), 0.080)] {
-            ctx.setStrokeColor(a(C.cyan, CGFloat(alpha)))
+            ctx.setStrokeColor(C.cyan.withAlpha(CGFloat(alpha)))
             ctx.setLineWidth(width)
             ctx.move(to: CGPoint(x: 0, y: y))
             ctx.addLine(to: CGPoint(x: w, y: y))
@@ -1982,7 +1977,7 @@ enum QuantumScene {
         if phase == .geometry {
             let lamp = s * 0.0024
             let lampPulse = 0.55 + 0.35 * CGFloat((sin(time * omega * 2.0) + 1.0) * 0.5)
-            ctx.setFillColor(a(C.cyan, lampPulse))
+            ctx.setFillColor(C.cyan.withAlpha(lampPulse))
             ctx.fillEllipse(in: CGRect(x: x - micro * 1.65 - lamp, y: capY + micro * 0.30 - lamp,
                                        width: lamp * 2, height: lamp * 2))
 
@@ -1990,14 +1985,14 @@ enum QuantumScene {
             let spineX = x - micro * 0.95
             let spineTop = capY + micro * 0.15
             let spineBottom = barY - micro * 0.55
-            ctx.setStrokeColor(a(C.cyan, 0.22))
+            ctx.setStrokeColor(C.cyan.withAlpha(0.22))
             ctx.setLineWidth(max(1, s * 0.0007))
             ctx.move(to: CGPoint(x: spineX, y: spineBottom))
             ctx.addLine(to: CGPoint(x: spineX, y: spineTop))
             ctx.strokePath()
             for i in 0..<12 {
                 let y = spineBottom + (spineTop - spineBottom) * CGFloat(i) / 11.0
-                ctx.setStrokeColor(a(C.cyan, i % 3 == 0 ? 0.4 : 0.16))
+                ctx.setStrokeColor(C.cyan.withAlpha(i % 3 == 0 ? 0.4 : 0.16))
                 ctx.setLineWidth(max(1, s * 0.0006))
                 ctx.move(to: CGPoint(x: spineX, y: y))
                 ctx.addLine(to: CGPoint(x: spineX - (i % 3 == 0 ? micro * 1.1 : micro * 0.58), y: y))
@@ -2007,12 +2002,12 @@ enum QuantumScene {
             // Terminal block cursor riding just past the seconds.
             let cell = textWidth("0", size: clockSize, kern: clockSize * 0.075)
             let cursorOn = reading.fraction < 0.5
-            ctx.setFillColor(a(C.ice, cursorOn ? 0.22 : 0.04))
+            ctx.setFillColor(C.ice.withAlpha(cursorOn ? 0.22 : 0.04))
             ctx.fill(CGRect(x: x + cell * 8.14, y: timeY - clockSize * 0.015,
                             width: cell * 0.44, height: clockSize * 0.62))
 
             // Divider.
-            ctx.setStrokeColor(a(C.cyan, 0.16))
+            ctx.setStrokeColor(C.cyan.withAlpha(0.16))
             ctx.setLineWidth(max(1, s * 0.0006))
             ctx.move(to: CGPoint(x: x, y: timeY - clockSize * 0.56))
             ctx.addLine(to: CGPoint(x: x + barW, y: timeY - clockSize * 0.56))
@@ -2033,13 +2028,13 @@ enum QuantumScene {
             }
             let headX = x + CGFloat(Double(reading.second) + reading.fraction) / 60.0 * barW
             let head = s * 0.0016
-            ctx.setFillColor(a(C.ice, 0.9))
+            ctx.setFillColor(C.ice.withAlpha(0.9))
             ctx.fillEllipse(in: CGRect(x: headX - head, y: barY + tickH * 0.5 - head,
                                        width: head * 2, height: head * 2))
         } else {
             let caption = "LOCAL TIME // \(reading.zone)"
             drawLabel(ctx, caption, at: CGPoint(x: x, y: capY), size: micro,
-                      color: a(C.ice, 0.34), rightAligned: false, kern: micro * 0.22)
+                      color: C.ice.withAlpha(0.34), rightAligned: false, kern: micro * 0.22)
 
             // Big monospaced time with a neon stroke glow.
             let clockKern = clockSize * 0.075
@@ -2047,26 +2042,26 @@ enum QuantumScene {
             let hour = String(reading.hourMinute.prefix(2))
             let minute = String(reading.hourMinute.suffix(2))
             drawGlowLabel(ctx, hour, at: CGPoint(x: x, y: timeY), size: clockSize,
-                          color: a(C.ice, valueAlpha), kern: clockKern, glow: 1.08)
+                          color: C.ice.withAlpha(valueAlpha), kern: clockKern, glow: 1.08)
             drawLabel(ctx, ":", at: CGPoint(x: x + cell * 2, y: timeY), size: clockSize,
-                      color: a(C.cyan, valueAlpha * reading.colonAlpha),
+                      color: C.cyan.withAlpha(valueAlpha * reading.colonAlpha),
                       rightAligned: false, kern: clockKern, glow: 0.55)
             drawGlowLabel(ctx, minute, at: CGPoint(x: x + cell * 3, y: timeY), size: clockSize,
-                          color: a(C.ice, valueAlpha), kern: clockKern, glow: 1.08)
+                          color: C.ice.withAlpha(valueAlpha), kern: clockKern, glow: 1.08)
             drawLabel(ctx, ":", at: CGPoint(x: x + cell * 5, y: timeY), size: clockSize,
-                      color: a(C.cyan, valueAlpha * reading.colonAlpha),
+                      color: C.cyan.withAlpha(valueAlpha * reading.colonAlpha),
                       rightAligned: false, kern: clockKern, glow: 0.55)
             drawGlowLabel(ctx, reading.seconds, at: CGPoint(x: x + cell * 6, y: timeY),
-                          size: clockSize, color: a(C.cyan, valueAlpha), kern: clockKern, glow: 1.08)
+                          size: clockSize, color: C.cyan.withAlpha(valueAlpha), kern: clockKern, glow: 1.08)
 
             drawLabel(ctx, reading.date, at: CGPoint(x: x, y: dateY), size: micro,
-                      color: a(C.ice, 0.34), rightAligned: false, kern: micro * 0.2)
+                      color: C.ice.withAlpha(0.34), rightAligned: false, kern: micro * 0.2)
             drawLabel(ctx, "0x\(reading.hash) // SESSION SECURE", at: CGPoint(x: x, y: hashY),
-                      size: micro, color: a(C.cyan, 0.30), rightAligned: false, kern: micro * 0.2)
+                      size: micro, color: C.cyan.withAlpha(0.30), rightAligned: false, kern: micro * 0.2)
 
             let tickH = s * 0.0046
             drawLabel(ctx, "T+\(String(format: "%02d", reading.second))s", at: CGPoint(x: x + barW, y: barY + tickH * 1.9),
-                      size: micro * 0.85, color: a(C.cyan, 0.32), rightAligned: true, kern: micro * 0.16)
+                      size: micro * 0.85, color: C.cyan.withAlpha(0.32), rightAligned: true, kern: micro * 0.16)
         }
 
         ctx.restoreGState()
@@ -2102,7 +2097,7 @@ enum QuantumScene {
         if phase == .geometry {
             let lamp = s * 0.0024
             let lampPulse = 0.5 + 0.4 * CGFloat((sin(time * omega * 3.0) + 1.0) * 0.5)
-            ctx.setFillColor(a(C.red, lampPulse))
+            ctx.setFillColor(C.red.withAlpha(lampPulse))
             ctx.fillEllipse(in: CGRect(x: x + micro * 1.55, y: capY + micro * 0.30 - lamp,
                                        width: lamp * 2, height: lamp * 2))
 
@@ -2111,7 +2106,7 @@ enum QuantumScene {
             let bars = 36
             let step = span / CGFloat(bars)
             let base = plotY
-            ctx.setStrokeColor(a(C.cyan, 0.12))
+            ctx.setStrokeColor(C.cyan.withAlpha(0.12))
             ctx.setLineWidth(max(1, s * 0.0006))
             ctx.move(to: CGPoint(x: x - span, y: base))
             ctx.addLine(to: CGPoint(x: x, y: base))
@@ -2128,19 +2123,19 @@ enum QuantumScene {
             let trackY = plotY - micro * 4.4
             let barH = s * 0.0038
             let trackRect = CGRect(x: x - span, y: trackY, width: span, height: barH)
-            ctx.setFillColor(a(C.blue, 0.14))
+            ctx.setFillColor(C.blue.withAlpha(0.14))
             ctx.fill(trackRect)
             let fillW = span * CGFloat(seal)
             if fillW > 0.5 {
-                ctx.setFillColor(a(C.cyan, 0.55))
+                ctx.setFillColor(C.cyan.withAlpha(0.55))
                 ctx.fill(CGRect(x: x - span, y: trackY, width: fillW, height: barH))
             }
-            ctx.setStrokeColor(a(C.ice, 0.18))
+            ctx.setStrokeColor(C.ice.withAlpha(0.18))
             ctx.setLineWidth(max(1, s * 0.0005))
             ctx.stroke(trackRect)
         } else {
             drawLabel(ctx, "THREAT TELEMETRY // LIVE", at: CGPoint(x: x, y: capY),
-                      size: micro, color: a(C.ice, 0.34), rightAligned: true, kern: micro * 0.22)
+                      size: micro, color: C.ice.withAlpha(0.34), rightAligned: true, kern: micro * 0.22)
 
             let rows: [(String, String)] = [
                 ("PROBES", String(format: "%08d", probes)),
@@ -2152,7 +2147,7 @@ enum QuantumScene {
             for (index, row) in rows.enumerated() {
                 let y = capY - micro * (2.05 + CGFloat(index) * 1.55)
                 drawLabel(ctx, row.0, at: CGPoint(x: x - micro * 11.4, y: y), size: micro,
-                          color: a(C.ice, 0.24), rightAligned: true, kern: micro * 0.18)
+                          color: C.ice.withAlpha(0.24), rightAligned: true, kern: micro * 0.18)
                 drawLabel(ctx, row.1, at: CGPoint(x: x, y: y), size: micro,
                           color: a(index == 1 ? C.cyan : (index == 3 ? C.red : C.ice), 0.44),
                           rightAligned: true, kern: micro * 0.18)
@@ -2161,10 +2156,10 @@ enum QuantumScene {
             let plotY = capY - micro * 9.0
             drawLabel(ctx, "FIREWALL ACTIVE // AES-256-GCM",
                       at: CGPoint(x: x, y: plotY - micro * 2.30), size: micro * 0.9,
-                      color: a(C.ice, 0.26), rightAligned: true, kern: micro * 0.16)
+                      color: C.ice.withAlpha(0.26), rightAligned: true, kern: micro * 0.16)
             drawLabel(ctx, "VAULT SEAL \(sealPct)%",
                       at: CGPoint(x: x, y: plotY - micro * 3.85), size: micro * 0.9,
-                      color: a(C.cyan, 0.38), rightAligned: true, kern: micro * 0.16)
+                      color: C.cyan.withAlpha(0.38), rightAligned: true, kern: micro * 0.16)
         }
 
         ctx.restoreGState()
@@ -2219,7 +2214,7 @@ enum QuantumScene {
                                     width: s * 0.0020,
                                     height: s * 0.0032))
                 }
-                ctx.setFillColor(a(C.ice, 0.60))
+                ctx.setFillColor(C.ice.withAlpha(0.60))
                 ctx.fill(CGRect(x: x - s * 0.0014, y: y, width: s * 0.0028,
                                 height: s * 0.0040))
                 ctx.setFillColor(a(color, 0.10))
@@ -2311,20 +2306,20 @@ enum QuantumScene {
 
         if phase == .text {
             drawLabel(ctx, prefix, at: CGPoint(x: x, y: y), size: size,
-                      color: a(C.cyan, 0.55), rightAligned: false, kern: kern)
+                      color: C.cyan.withAlpha(0.55), rightAligned: false, kern: kern)
             drawLabel(ctx, text, at: CGPoint(x: x + pw, y: y), size: size,
-                      color: a(C.ice, 0.26), rightAligned: false, kern: kern)
+                      color: C.ice.withAlpha(0.26), rightAligned: false, kern: kern)
             return
         }
 
-        ctx.setStrokeColor(a(C.cyan, 0.10))
+        ctx.setStrokeColor(C.cyan.withAlpha(0.10))
         ctx.setLineWidth(max(1, s * 0.00055))
         ctx.move(to: CGPoint(x: x - size * 1.2, y: y - size * 0.55))
         ctx.addLine(to: CGPoint(x: x + pw + tw + size * 1.2, y: y - size * 0.55))
         ctx.strokePath()
 
         let lamp = s * 0.0016
-        ctx.setFillColor(a(C.red, 0.65))
+        ctx.setFillColor(C.red.withAlpha(0.65))
         ctx.fillEllipse(in: CGRect(x: x - size * 2.3 - lamp, y: y + size * 0.28 - lamp,
                                    width: lamp * 2, height: lamp * 2))
     }
@@ -2372,7 +2367,7 @@ enum QuantumScene {
                                         accent: CGColor, s: CGFloat) {
         ctx.saveGState()
         ctx.setBlendMode(.normal)
-        let colors = [a(C.black, 0.58), a(C.black, 0.34), a(C.black, 0.02)] as CFArray
+        let colors = [C.black.withAlpha(0.58), C.black.withAlpha(0.34), C.black.withAlpha(0.02)] as CFArray
         if let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors,
                               locations: [0.0, 0.55, 1.0]) {
             ctx.drawLinearGradient(g, start: CGPoint(x: rect.midX, y: rect.minY),
@@ -2424,7 +2419,7 @@ enum QuantumScene {
 
             let lamp = s * 0.0020
             let pulse = 0.55 + 0.35 * CGFloat((sin(time * omega * 2.0) + 1.0) * 0.5)
-            ctx.setFillColor(a(C.cyan, pulse))
+            ctx.setFillColor(C.cyan.withAlpha(pulse))
             ctx.fillEllipse(in: CGRect(x: tx - lamp, y: headerY + micro * 0.28 - lamp,
                                        width: lamp * 2, height: lamp * 2))
 
@@ -2434,12 +2429,12 @@ enum QuantumScene {
             let cursorOn = time.truncatingRemainder(dividingBy: 1.0) < 0.50
             if cursorOn {
                 let cursorX = tx + textWidth(prompt, size: micro, kern: kern) + micro * 0.35
-                ctx.setFillColor(a(C.ice, 0.55))
+                ctx.setFillColor(C.ice.withAlpha(0.55))
                 ctx.fill(CGRect(x: cursorX, y: promptY - micro * 0.06,
                                 width: micro * 0.58, height: micro * 0.88))
             }
 
-            ctx.setStrokeColor(a(C.cyan, 0.10))
+            ctx.setStrokeColor(C.cyan.withAlpha(0.10))
             ctx.setLineWidth(max(1, s * 0.0006))
             ctx.move(to: CGPoint(x: tx, y: h * 0.070))
             ctx.addLine(to: CGPoint(x: x + width - margin, y: h * 0.070))
@@ -2448,9 +2443,9 @@ enum QuantumScene {
         }
 
         drawLabel(ctx, "root@qtl // sentinel", at: CGPoint(x: tx + micro * 1.7, y: headerY),
-                  size: micro, color: a(C.ice, 0.46), rightAligned: false, kern: kern)
+                  size: micro, color: C.ice.withAlpha(0.46), rightAligned: false, kern: kern)
         drawLabel(ctx, "tty0", at: CGPoint(x: x + width - margin, y: headerY),
-                  size: micro * 0.85, color: a(C.cyan, 0.26), rightAligned: true,
+                  size: micro * 0.85, color: C.cyan.withAlpha(0.26), rightAligned: true,
                   kern: micro * 0.12)
 
         let start = Int(time / 2.0) % logBook.count
@@ -2461,7 +2456,7 @@ enum QuantumScene {
             let timestamp = String(format: "%02d:%02d:%02d",
                                    seconds / 3600, (seconds % 3600) / 60, seconds % 60)
             drawLabel(ctx, timestamp, at: CGPoint(x: tx, y: y), size: micro * 0.94,
-                      color: a(C.ice, 0.26), rightAligned: false, kern: kern)
+                      color: C.ice.withAlpha(0.26), rightAligned: false, kern: kern)
 
             let tag = "[" + entry.0.padding(toLength: 5, withPad: " ", startingAt: 0) + "]"
             let tagX = tx + textWidth(timestamp, size: micro * 0.94, kern: kern) + micro * 0.7
@@ -2470,13 +2465,13 @@ enum QuantumScene {
 
             let msgX = tagX + textWidth(tag, size: micro * 0.94, kern: kern) + micro * 0.7
             drawLabel(ctx, entry.1, at: CGPoint(x: msgX, y: y), size: micro * 0.94,
-                      color: a(C.ice, 0.44), rightAligned: false, kern: kern)
+                      color: C.ice.withAlpha(0.44), rightAligned: false, kern: kern)
         }
 
         let command = shellCommands[Int(time / 6.0) % shellCommands.count]
         let prompt = "root@qtl$ " + command
         drawLabel(ctx, prompt, at: CGPoint(x: tx, y: h * 0.058), size: micro,
-                  color: a(C.cyan, 0.52), rightAligned: false, kern: kern)
+                  color: C.cyan.withAlpha(0.52), rightAligned: false, kern: kern)
     }
 
     // MARK: - Trace route console
@@ -2501,7 +2496,7 @@ enum QuantumScene {
 
             let lamp = s * 0.0020
             let pulse = 0.50 + 0.45 * CGFloat((sin(time * omega * 3.0) + 1.0) * 0.5)
-            ctx.setFillColor(a(C.red, pulse))
+            ctx.setFillColor(C.red.withAlpha(pulse))
             ctx.fillEllipse(in: CGRect(x: x + margin - lamp, y: headerY + micro * 0.28 - lamp,
                                        width: lamp * 2, height: lamp * 2))
 
@@ -2511,7 +2506,7 @@ enum QuantumScene {
             let chainX1 = rx
             let nodeCount = 4
             let step = (chainX1 - chainX0) / CGFloat(nodeCount - 1)
-            ctx.setStrokeColor(a(C.blue, 0.20))
+            ctx.setStrokeColor(C.blue.withAlpha(0.20))
             ctx.setLineWidth(max(1, s * 0.0007))
             ctx.move(to: CGPoint(x: chainX0, y: chainY))
             ctx.addLine(to: CGPoint(x: chainX1, y: chainY))
@@ -2524,7 +2519,7 @@ enum QuantumScene {
                 ctx.setFillColor(a(hostile ? C.red : C.cyan, hostile ? 0.75 : 0.45))
                 ctx.fillEllipse(in: CGRect(x: nx - r, y: chainY - r, width: r * 2, height: r * 2))
                 if hostile {
-                    ctx.setStrokeColor(a(C.red, 0.30))
+                    ctx.setStrokeColor(C.red.withAlpha(0.30))
                     ctx.setLineWidth(max(1, s * 0.0006))
                     ctx.strokeEllipse(in: CGRect(x: nx - r * 2.4, y: chainY - r * 2.4,
                                                   width: r * 4.8, height: r * 4.8))
@@ -2535,18 +2530,18 @@ enum QuantumScene {
             let probeX = chainX0 + CGFloat(probe) * (chainX1 - chainX0)
             for k in 0..<4 {
                 let f = CGFloat(k) / 4.0
-                ctx.setFillColor(a(C.red, 0.30 * (1.0 - f)))
+                ctx.setFillColor(C.red.withAlpha(0.30 * (1.0 - f)))
                 ctx.fill(CGRect(x: probeX - CGFloat(k) * s * 0.0030 - s * 0.0040,
                                 y: chainY - s * 0.0008, width: s * 0.0024, height: s * 0.0016))
             }
-            ctx.setFillColor(a(C.red, 0.85))
+            ctx.setFillColor(C.red.withAlpha(0.85))
             ctx.fillEllipse(in: CGRect(x: probeX - s * 0.0016, y: chainY - s * 0.0016,
                                        width: s * 0.0032, height: s * 0.0032))
             return
         }
 
         drawLabel(ctx, "TRACE ROUTE // 0x7F3A // CRC A3F7", at: CGPoint(x: rx, y: headerY),
-                  size: micro, color: a(C.ice, 0.40), rightAligned: true, kern: kern)
+                  size: micro, color: C.ice.withAlpha(0.40), rightAligned: true, kern: kern)
 
         let hops: [(String, String, CGColor)] = [
             ("01  10.0.0.1      1ms", "10.0.0.1", C.ice),
@@ -2576,7 +2571,7 @@ enum QuantumScene {
         }
 
         drawLabel(ctx, "[BLOCK] egress denied", at: CGPoint(x: rx, y: h * 0.058),
-                  size: micro * 0.92, color: a(C.red, 0.60), rightAligned: true, kern: kern)
+                  size: micro * 0.92, color: C.red.withAlpha(0.60), rightAligned: true, kern: kern)
     }
 
     // MARK: - Threat badge
@@ -2626,7 +2621,7 @@ enum QuantumScene {
         let rot = time * omega * 1.0
         for i in 0..<4 {
             let ang = rot + Double(i) * Double.pi / 2.0
-            ctx.setStrokeColor(a(C.blue, 0.16))
+            ctx.setStrokeColor(C.blue.withAlpha(0.16))
             ctx.setLineWidth(max(1, h * 0.0007))
             ctx.move(to: CGPoint(x: reticle.x + CGFloat(cos(ang)) * s * 0.030,
                                  y: reticle.y + CGFloat(sin(ang)) * s * 0.020))
@@ -2663,7 +2658,7 @@ enum QuantumScene {
 
         if phase == .text {
             drawLabel(ctx, text, at: CGPoint(x: w * 0.5 - textW * 0.5, y: h * 0.923),
-                      size: fontSize, color: a(C.red, 0.92 * env), rightAligned: false,
+                      size: fontSize, color: C.red.withAlpha(0.92 * env), rightAligned: false,
                       kern: kern, glow: 1.2)
             ctx.restoreGState()
             return
@@ -2671,7 +2666,7 @@ enum QuantumScene {
 
         // Warning band behind the copy, pinned between the vault crown and the
         // top HUD rail so it never fights the ring labels.
-        let band = [a(C.red, 0.0), a(C.red, 0.16 * env), a(C.red, 0.0)] as CFArray
+        let band = [C.red.withAlpha(0.0), C.red.withAlpha(0.16 * env), C.red.withAlpha(0.0)] as CFArray
         if let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: band,
                               locations: [0.0, 0.5, 1.0]) {
             ctx.saveGState()
@@ -2694,7 +2689,7 @@ enum QuantumScene {
                            startAngle: start, endAngle: start + 0.30, clockwise: false)
         }
         ctx.setLineWidth(max(1, s * 0.0022))
-        ctx.setStrokeColor(a(C.red, 0.34 * env))
+        ctx.setStrokeColor(C.red.withAlpha(0.34 * env))
         ctx.addPath(arcPath)
         ctx.strokePath()
 
@@ -2712,11 +2707,11 @@ enum QuantumScene {
             path.addLine(to: CGPoint(x: core.x + CGFloat(cos(ang)) * r1,
                                      y: core.y + CGFloat(sin(ang)) * r1))
         }
-        ctx.setStrokeColor(a(C.red, 0.42 * env))
+        ctx.setStrokeColor(C.red.withAlpha(0.42 * env))
         ctx.setLineWidth(max(1, s * 0.0013))
         ctx.addPath(hotTicks)
         ctx.strokePath()
-        ctx.setStrokeColor(a(C.red, 0.13 * env))
+        ctx.setStrokeColor(C.red.withAlpha(0.13 * env))
         ctx.setLineWidth(max(1, s * 0.0007))
         ctx.addPath(coldTicks)
         ctx.strokePath()
@@ -2728,7 +2723,7 @@ enum QuantumScene {
         ]
         for lamp in lamps {
             let p = CGPoint(x: w * lamp.0, y: h * lamp.1)
-            let colors = [a(C.red, 0.24 * env), a(C.red, 0.0)] as CFArray
+            let colors = [C.red.withAlpha(0.24 * env), C.red.withAlpha(0.0)] as CFArray
             if let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(),
                                   colors: colors, locations: [0.0, 1.0]) {
                 ctx.drawRadialGradient(g, startCenter: p, startRadius: 0,
@@ -2743,7 +2738,7 @@ enum QuantumScene {
         let inner = max(1, s * 0.0022)
         let outer = inner * 2.4
         for (thickness, alpha) in [(outer, 0.045), (inner, 0.11)] {
-            ctx.setFillColor(a(C.red, CGFloat(alpha) * env))
+            ctx.setFillColor(C.red.withAlpha(CGFloat(alpha) * env))
             ctx.fill(CGRect(x: 0, y: 0, width: w, height: thickness))
             ctx.fill(CGRect(x: 0, y: h - thickness, width: w, height: thickness))
             ctx.fill(CGRect(x: 0, y: 0, width: thickness, height: h))
@@ -2771,14 +2766,14 @@ enum QuantumScene {
                 (CGPoint(x: w - inset, y: h - inset), -1, -1)
             ]
             for (p, dx, dy) in corners {
-                ctx.setStrokeColor(a(C.cyan, 0.26))
+                ctx.setStrokeColor(C.cyan.withAlpha(0.26))
                 ctx.setLineWidth(max(1, h * 0.0012))
                 ctx.move(to: CGPoint(x: p.x, y: p.y + dy * arm))
                 ctx.addLine(to: p)
                 ctx.addLine(to: CGPoint(x: p.x + dx * arm, y: p.y))
                 ctx.strokePath()
 
-                ctx.setStrokeColor(a(C.cyan, 0.10))
+                ctx.setStrokeColor(C.cyan.withAlpha(0.10))
                 ctx.setLineWidth(max(1, h * 0.0007))
                 for i in 1...3 {
                     let d = arm * (1.35 + CGFloat(i) * 0.40)
@@ -2793,10 +2788,10 @@ enum QuantumScene {
             let fontSize = s * 0.0098
             let topY = h - inset - arm * 0.52
             let dot = s * 0.0024
-            ctx.setFillColor(a(C.cyan, 0.65))
+            ctx.setFillColor(C.cyan.withAlpha(0.65))
             ctx.fillEllipse(in: CGRect(x: inset + arm * 0.16 - dot, y: topY + fontSize * 0.35 - dot,
                                        width: dot * 2, height: dot * 2))
-            ctx.setFillColor(a(C.red, 0.55))
+            ctx.setFillColor(C.red.withAlpha(0.55))
             ctx.fillEllipse(in: CGRect(x: w - inset - arm * 0.16 - dot, y: topY + fontSize * 0.35 - dot,
                                        width: dot * 2, height: dot * 2))
 
@@ -2805,7 +2800,7 @@ enum QuantumScene {
             let rot = time * omega * 1.0
             for i in 0..<4 {
                 let ang = rot + Double(i) * Double.pi / 2.0
-                ctx.setStrokeColor(a(C.blue, 0.16))
+                ctx.setStrokeColor(C.blue.withAlpha(0.16))
                 ctx.setLineWidth(max(1, h * 0.0007))
                 ctx.move(to: CGPoint(x: reticle.x + CGFloat(cos(ang)) * s * 0.011,
                                      y: reticle.y + CGFloat(sin(ang)) * s * 0.011))
@@ -2821,18 +2816,18 @@ enum QuantumScene {
             let titleX = inset + arm * 0.38
             if time.truncatingRemainder(dividingBy: 6.0) < 0.10 {
                 drawLabel(ctx, "QUANTUM TERMINAL", at: CGPoint(x: titleX + s * 0.0016, y: topY),
-                          size: fontSize, color: a(C.red, 0.20), rightAligned: false)
+                          size: fontSize, color: C.red.withAlpha(0.20), rightAligned: false)
                 drawLabel(ctx, "QUANTUM TERMINAL", at: CGPoint(x: titleX - s * 0.0016, y: topY),
-                          size: fontSize, color: a(C.cyan, 0.24), rightAligned: false)
+                          size: fontSize, color: C.cyan.withAlpha(0.24), rightAligned: false)
             }
             drawLabel(ctx, "QUANTUM TERMINAL", at: CGPoint(x: titleX, y: topY),
-                      size: fontSize, color: a(C.ice, 0.34), rightAligned: false)
+                      size: fontSize, color: C.ice.withAlpha(0.34), rightAligned: false)
             drawLabel(ctx, "SECURE CORE // ONLINE", at: CGPoint(x: w - inset - arm * 0.38, y: topY),
-                      size: fontSize, color: a(C.ice, 0.30), rightAligned: true)
+                      size: fontSize, color: C.ice.withAlpha(0.30), rightAligned: true)
             drawLabel(ctx, "AUTH 2.0 // AES-256", at: CGPoint(x: inset + arm * 0.38, y: bottomY),
-                      size: fontSize, color: a(C.ice, 0.28), rightAligned: false)
+                      size: fontSize, color: C.ice.withAlpha(0.28), rightAligned: false)
             drawLabel(ctx, "INTRUSION MONITOR", at: CGPoint(x: w - inset - arm * 0.38, y: bottomY),
-                      size: fontSize, color: a(C.violet, 0.42), rightAligned: true)
+                      size: fontSize, color: C.violet.withAlpha(0.42), rightAligned: true)
         }
 
         ctx.restoreGState()
@@ -2848,7 +2843,7 @@ enum QuantumScene {
         let spacing = max(3, s * 0.008)
         ctx.saveGState()
         ctx.setBlendMode(.normal)
-        ctx.setStrokeColor(a(C.black, 0.06))
+        ctx.setStrokeColor(C.black.withAlpha(0.06))
         ctx.setLineWidth(1)
         let path = CGMutablePath()
         var y: CGFloat = 0

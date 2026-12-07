@@ -24,10 +24,6 @@ enum QuantumArtwork {
         static let amber = CGColor(red: 0.750, green: 1.000, blue: 0.280, alpha: 1)
     }
 
-    private static func a(_ c: CGColor, _ alpha: CGFloat) -> CGColor {
-        c.copy(alpha: alpha) ?? c
-    }
-
     // MARK: - Deterministic random
 
     private struct RNG {
@@ -110,7 +106,7 @@ enum QuantumArtwork {
             let ang = Double(i) / 48.0 * Double.pi * 2
             let r0 = s * 0.385
             let r1 = r0 + s * (i % 6 == 0 ? 0.012 : 0.006)
-            ctx.setStrokeColor(a(P.edge, i % 6 == 0 ? 0.10 : 0.04))
+            ctx.setStrokeColor(P.edge.withAlpha(i % 6 == 0 ? 0.10 : 0.04))
             ctx.setLineWidth(max(1, s * 0.0006))
             ctx.move(to: CGPoint(x: center.x + CGFloat(cos(ang)) * r0,
                                  y: center.y + CGFloat(sin(ang)) * r0))
@@ -122,7 +118,7 @@ enum QuantumArtwork {
         // Vertical depth beams behind the vault.
         for fx in [CGFloat(0.315), CGFloat(0.685)] {
             let x = w * fx
-            let colors = [a(P.cyan, 0.0), a(P.cyan, 0.030), a(P.cyan, 0.0)] as CFArray
+            let colors = [P.cyan.withAlpha(0.0), P.cyan.withAlpha(0.030), P.cyan.withAlpha(0.0)] as CFArray
             if let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors,
                                   locations: [0.0, 0.5, 1.0]) {
                 ctx.drawLinearGradient(g, start: CGPoint(x: x - w * 0.03, y: h * 0.62),
@@ -145,7 +141,7 @@ enum QuantumArtwork {
         }
 
         // Deep halo behind the vault.
-        let halo = [a(P.violet, 0.18), a(P.deep, 0.38), a(P.black, 0.0)] as CFArray
+        let halo = [P.violet.withAlpha(0.18), P.deep.withAlpha(0.38), P.black.withAlpha(0.0)] as CFArray
         if let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: halo,
                               locations: [0.0, 0.45, 1.0]) {
             ctx.drawRadialGradient(g, startCenter: center, startRadius: 0,
@@ -155,7 +151,7 @@ enum QuantumArtwork {
         // Horizon haze.
         ctx.saveGState()
         ctx.setBlendMode(.screen)
-        let haze = [a(P.deep, 0.0), a(P.deep, 0.55), a(P.black, 0.0)] as CFArray
+        let haze = [P.deep.withAlpha(0.0), P.deep.withAlpha(0.55), P.black.withAlpha(0.0)] as CFArray
         if let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: haze,
                               locations: [0.0, 0.5, 1.0]) {
             ctx.drawLinearGradient(g, start: CGPoint(x: w * 0.5, y: horizon + h * 0.10),
@@ -176,7 +172,7 @@ enum QuantumArtwork {
             path.addLine(to: CGPoint(x: x - w * 0.060, y: horizon))
             path.closeSubpath()
             ctx.addPath(path)
-            ctx.setFillColor(a(P.cyan, 0.008 + 0.004 * CGFloat(3 - abs(i))))
+            ctx.setFillColor(P.cyan.withAlpha(0.008 + 0.004 * CGFloat(3 - abs(i))))
             ctx.fillPath()
         }
         ctx.restoreGState()
@@ -201,7 +197,7 @@ enum QuantumArtwork {
             let x = CGFloat(rng.next()) * w
             let y = h * CGFloat(rng.range(0.05, 0.60))
             let r = s * CGFloat(rng.range(0.0004, 0.0012))
-            ctx.setFillColor(a(P.cyan, CGFloat(rng.range(0.008, 0.045))))
+            ctx.setFillColor(P.cyan.withAlpha(CGFloat(rng.range(0.008, 0.045))))
             ctx.fillEllipse(in: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2))
         }
         ctx.restoreGState()
@@ -232,7 +228,7 @@ enum QuantumArtwork {
             let t = CGFloat(i) / 6.0
             let y = horizon + pow(t, 2.4) * (h - horizon)
             let alpha = 0.010 + 0.016 * t
-            ctx.setStrokeColor(a(P.edge, alpha))
+            ctx.setStrokeColor(P.edge.withAlpha(alpha))
             ctx.setLineWidth(max(1, s * 0.0005))
             ctx.move(to: CGPoint(x: 0, y: y))
             ctx.addLine(to: CGPoint(x: w, y: y))
@@ -242,7 +238,7 @@ enum QuantumArtwork {
         // Suspended light rails.
         for fx in [CGFloat(0.315), CGFloat(0.685)] {
             let x = w * fx
-            let colors = [a(P.cyan, 0.0), a(P.cyan, 0.05), a(P.cyan, 0.0)] as CFArray
+            let colors = [P.cyan.withAlpha(0.0), P.cyan.withAlpha(0.05), P.cyan.withAlpha(0.0)] as CFArray
             if let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors,
                                   locations: [0.0, 0.5, 1.0]) {
                 ctx.drawLinearGradient(g, start: CGPoint(x: x - s * 0.010, y: h * 0.90),
@@ -272,7 +268,7 @@ enum QuantumArtwork {
             let bottom = max(horizon + h * 0.03, h * CGFloat(rng.range(0.66, 0.74)))
             let lineAlpha = CGFloat(rng.range(0.025, 0.055))
 
-            ctx.setStrokeColor(a(P.edge, lineAlpha))
+            ctx.setStrokeColor(P.edge.withAlpha(lineAlpha))
             ctx.setLineWidth(max(1, s * 0.00045))
             ctx.move(to: CGPoint(x: x - fontSize * 0.55, y: bottom))
             ctx.addLine(to: CGPoint(x: x - fontSize * 0.55, y: top))
@@ -330,13 +326,13 @@ enum QuantumArtwork {
 
             // Dark backing so the glyphs sit in a recess, not on top of the floor.
             ctx.setBlendMode(.normal)
-            ctx.setFillColor(a(P.black, 0.50))
+            ctx.setFillColor(P.black.withAlpha(0.50))
             ctx.fill(CGRect(x: left, y: bottom, width: width, height: top - bottom))
             ctx.setBlendMode(.screen)
 
             // Chassis rails.
             let railAlpha: CGFloat = wallIndex == 0 ? 0.17 : 0.13
-            ctx.setStrokeColor(a(P.edge, railAlpha))
+            ctx.setStrokeColor(P.edge.withAlpha(railAlpha))
             ctx.setLineWidth(max(1, s * 0.0007))
             ctx.move(to: CGPoint(x: left, y: bottom))
             ctx.addLine(to: CGPoint(x: left, y: top))
@@ -346,7 +342,7 @@ enum QuantumArtwork {
 
             for i in 0..<4 {
                 let y = bottom + (top - bottom) * CGFloat(i) / 3.0
-                ctx.setStrokeColor(a(P.edge, railAlpha * 0.7))
+                ctx.setStrokeColor(P.edge.withAlpha(railAlpha * 0.7))
                 ctx.setLineWidth(max(1, s * 0.0005))
                 ctx.move(to: CGPoint(x: left, y: y))
                 ctx.addLine(to: CGPoint(x: left + width, y: y))
@@ -354,7 +350,7 @@ enum QuantumArtwork {
             }
 
             // Recessed channel.
-            ctx.setFillColor(a(P.deep, 0.30))
+            ctx.setFillColor(P.deep.withAlpha(0.30))
             ctx.fill(CGRect(x: left + width * 0.08, y: bottom + rowStep * 0.4,
                             width: width * 0.84, height: top - bottom - rowStep * 0.8))
 
@@ -377,7 +373,7 @@ enum QuantumArtwork {
             }
 
             // Sink the base of the curtain into the deck shadow.
-            let fade = [a(P.black, 0.88), a(P.black, 0.0)] as CFArray
+            let fade = [P.black.withAlpha(0.88), P.black.withAlpha(0.0)] as CFArray
             if let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: fade,
                                   locations: [0.0, 1.0]) {
                 ctx.saveGState()
@@ -391,7 +387,7 @@ enum QuantumArtwork {
 
             // Status rail and a single red lamp at the top of each wall.
             let railX = left + width * 0.5
-            ctx.setStrokeColor(a(P.cyan, 0.12))
+            ctx.setStrokeColor(P.cyan.withAlpha(0.12))
             ctx.setLineWidth(max(1, s * 0.0008))
             ctx.move(to: CGPoint(x: railX, y: bottom + rowStep))
             ctx.addLine(to: CGPoint(x: railX, y: top - rowStep * 1.4))
@@ -408,10 +404,10 @@ enum QuantumArtwork {
             let lamp = s * 0.0026
             let lampX = left + width * 0.5
             let lampY = top - rowStep * 0.35
-            ctx.setFillColor(a(P.red, 0.10))
+            ctx.setFillColor(P.red.withAlpha(0.10))
             ctx.fillEllipse(in: CGRect(x: lampX - lamp * 3.0, y: lampY - lamp * 3.0,
                                        width: lamp * 6.0, height: lamp * 6.0))
-            ctx.setFillColor(a(P.red, 0.82))
+            ctx.setFillColor(P.red.withAlpha(0.82))
             ctx.fillEllipse(in: CGRect(x: lampX - lamp, y: lampY - lamp,
                                        width: lamp * 2, height: lamp * 2))
 
@@ -425,8 +421,8 @@ enum QuantumArtwork {
         }
 
         // Horizon light rail: a hard neon line where the deck meets the void.
-        let rail = [a(P.cyan, 0.0), a(P.cyan, 0.16), a(P.cyan, 0.22), a(P.cyan, 0.16),
-                    a(P.cyan, 0.0)] as CFArray
+        let rail = [P.cyan.withAlpha(0.0), P.cyan.withAlpha(0.16), P.cyan.withAlpha(0.22), P.cyan.withAlpha(0.16),
+                    P.cyan.withAlpha(0.0)] as CFArray
         if let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: rail,
                               locations: [0.0, 0.30, 0.5, 0.70, 1.0]) {
             ctx.saveGState()
@@ -435,7 +431,7 @@ enum QuantumArtwork {
                                    end: CGPoint(x: w, y: horizon), options: [])
             ctx.restoreGState()
         }
-        ctx.setStrokeColor(a(P.ice, 0.16))
+        ctx.setStrokeColor(P.ice.withAlpha(0.16))
         ctx.setLineWidth(max(1, s * 0.0007))
         ctx.move(to: CGPoint(x: w * 0.16, y: horizon))
         ctx.addLine(to: CGPoint(x: w * 0.84, y: horizon))
@@ -487,7 +483,7 @@ enum QuantumArtwork {
 
     private static func drawFloor(_ ctx: CGContext, w: CGFloat, h: CGFloat, s: CGFloat,
                                   horizon: CGFloat, center: CGPoint) {
-        let floorColors = [a(P.deep, 0.85), a(P.navy, 0.90), a(P.black, 1.0)] as CFArray
+        let floorColors = [P.deep.withAlpha(0.85), P.navy.withAlpha(0.90), P.black.withAlpha(1.0)] as CFArray
         if let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: floorColors,
                               locations: [0.0, 0.35, 1.0]) {
             ctx.saveGState()
@@ -526,7 +522,7 @@ enum QuantumArtwork {
         }
 
         // Light pool under the platform.
-        let pool = [a(P.cyan, 0.16), a(P.deep, 0.08), a(P.black, 0.0)] as CFArray
+        let pool = [P.cyan.withAlpha(0.16), P.deep.withAlpha(0.08), P.black.withAlpha(0.0)] as CFArray
         if let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: pool,
                               locations: [0.0, 0.42, 1.0]) {
             ctx.drawRadialGradient(g, startCenter: CGPoint(x: center.x, y: h * 0.16),
@@ -572,7 +568,7 @@ enum QuantumArtwork {
                     + (index == 0 ? 0.0 : 0.18)
                 let p = CGPoint(x: cx + CGFloat(cos(ang)) * r,
                                 y: cy + CGFloat(sin(ang)) * r * 0.28)
-                ctx.setStrokeColor(a(P.cyan, config.1 * 1.6))
+                ctx.setStrokeColor(P.cyan.withAlpha(config.1 * 1.6))
                 ctx.setLineWidth(max(1, s * 0.0006))
                 ctx.move(to: CGPoint(x: p.x - s * 0.006, y: p.y))
                 ctx.addLine(to: CGPoint(x: p.x + s * 0.006, y: p.y))
@@ -611,7 +607,7 @@ enum QuantumArtwork {
             // Solder pads and a few lit vias.
             for (index, node) in nodes.enumerated() {
                 let pad = s * 0.0032
-                ctx.setStrokeColor(a(P.edge, 0.10))
+                ctx.setStrokeColor(P.edge.withAlpha(0.10))
                 ctx.setLineWidth(max(1, s * 0.0005))
                 ctx.addRect(CGRect(x: node.x - pad, y: node.y - pad * 0.55,
                                    width: pad * 2, height: pad * 1.1))
@@ -625,7 +621,7 @@ enum QuantumArtwork {
         }
 
         // Aisle light strip feeding the plinth.
-        let aisle = [a(P.cyan, 0.0), a(P.cyan, 0.055), a(P.cyan, 0.0)] as CFArray
+        let aisle = [P.cyan.withAlpha(0.0), P.cyan.withAlpha(0.055), P.cyan.withAlpha(0.0)] as CFArray
         if let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: aisle,
                               locations: [0.0, 0.55, 1.0]) {
             ctx.drawLinearGradient(g,
@@ -692,7 +688,7 @@ enum QuantumArtwork {
         // Face lighting: bright on the aisle side, falling off outward.
         let innerX = br.x
         let outerX = bl.x
-        let steelColors = [a(P.steel, 0.98), a(P.black, 0.98), a(P.black, 1.0)] as CFArray
+        let steelColors = [P.steel.withAlpha(0.98), P.black.withAlpha(0.98), P.black.withAlpha(1.0)] as CFArray
         if let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: steelColors,
                               locations: [0.0, 0.42, 1.0]) {
             ctx.drawLinearGradient(g, start: CGPoint(x: innerX, y: h * 0.52),
@@ -705,7 +701,7 @@ enum QuantumArtwork {
             let l = lerp(bl, tl, t)
             let r = lerp(br, tr, t)
             let major = i % 4 == 0
-            ctx.setStrokeColor(a(P.edge, major ? 0.12 : 0.055))
+            ctx.setStrokeColor(P.edge.withAlpha(major ? 0.12 : 0.055))
             ctx.setLineWidth(max(1, s * (major ? 0.0009 : 0.0005)))
             ctx.move(to: l)
             ctx.addLine(to: r)
@@ -738,17 +734,17 @@ enum QuantumArtwork {
         panel.move(to: p0); panel.addLine(to: p1)
         panel.addLine(to: p2); panel.addLine(to: p3); panel.closeSubpath()
         ctx.addPath(panel)
-        ctx.setFillColor(a(P.violet, 0.040))
+        ctx.setFillColor(P.violet.withAlpha(0.040))
         ctx.fillPath()
         ctx.addPath(panel)
-        ctx.setStrokeColor(a(P.violet, 0.18))
+        ctx.setStrokeColor(P.violet.withAlpha(0.18))
         ctx.setLineWidth(max(1, s * 0.0007))
         ctx.strokePath()
         for i in 0..<4 {
             let t = 0.10 + CGFloat(i) * 0.22
             let a0 = lerp(p0, p3, t)
             let a1 = lerp(p1, p2, t)
-            ctx.setStrokeColor(a(P.cyan, 0.055))
+            ctx.setStrokeColor(P.cyan.withAlpha(0.055))
             ctx.setLineWidth(max(1, s * 0.0005))
             ctx.move(to: a0); ctx.addLine(to: a1); ctx.strokePath()
         }
@@ -757,7 +753,7 @@ enum QuantumArtwork {
             let x = lerp(p0, p1, t).x
             let baseY = p0.y + (p3.y - p0.y) * 0.55
             let barH = (p3.y - p0.y) * CGFloat(0.10 + 0.07 * CGFloat((i * 3) % 4))
-            ctx.setFillColor(a(P.cyan, 0.10))
+            ctx.setFillColor(P.cyan.withAlpha(0.10))
             ctx.fill(CGRect(x: x, y: baseY, width: s * 0.0015, height: barH))
         }
 
@@ -778,7 +774,7 @@ enum QuantumArtwork {
                 stripe.addLine(to: CGPoint(x: x0 + bandHeight, y: bandBottom + bandHeight))
                 stripe.closeSubpath()
                 ctx.addPath(stripe)
-                ctx.setFillColor(a(P.amber, 0.11))
+                ctx.setFillColor(P.amber.withAlpha(0.11))
                 ctx.fillPath()
             }
             stripeX += Double(s * 0.0135)
@@ -797,13 +793,13 @@ enum QuantumArtwork {
         cap.addLine(to: CGPoint(x: tl.x, y: tl.y + capH))
         cap.closeSubpath()
         ctx.addPath(cap)
-        ctx.setFillColor(a(P.black, 0.94))
+        ctx.setFillColor(P.black.withAlpha(0.94))
         ctx.fillPath()
         ctx.addPath(cap)
-        ctx.setStrokeColor(a(P.edge, 0.40))
+        ctx.setStrokeColor(P.edge.withAlpha(0.40))
         ctx.setLineWidth(max(1, s * 0.0011))
         ctx.strokePath()
-        ctx.setStrokeColor(a(P.cyan, 0.30))
+        ctx.setStrokeColor(P.cyan.withAlpha(0.30))
         ctx.setLineWidth(max(1, s * 0.0008))
         ctx.move(to: CGPoint(x: tl.x, y: tl.y + capH * 0.82))
         ctx.addLine(to: CGPoint(x: tr.x, y: tr.y + capH * 0.82))
@@ -814,17 +810,17 @@ enum QuantumArtwork {
             let t = CGFloat(i) / 6.0
             let x = tl.x + (tr.x - tl.x) * t
             let y = tl.y + (tr.y - tl.y) * t + capH * 0.35
-            ctx.setFillColor(a(P.cyan, 0.22))
+            ctx.setFillColor(P.cyan.withAlpha(0.22))
             ctx.fill(CGRect(x: x - s * 0.002, y: y, width: s * 0.004, height: s * 0.0016))
         }
 
         // Top cap.
-        ctx.setStrokeColor(a(P.steelHi, 0.75))
+        ctx.setStrokeColor(P.steelHi.withAlpha(0.75))
         ctx.setLineWidth(max(1, s * 0.0060))
         ctx.move(to: tl)
         ctx.addLine(to: tr)
         ctx.strokePath()
-        ctx.setStrokeColor(a(P.ice, 0.35))
+        ctx.setStrokeColor(P.ice.withAlpha(0.35))
         ctx.setLineWidth(max(1, s * 0.0012))
         ctx.move(to: CGPoint(x: tl.x, y: tl.y + s * 0.004))
         ctx.addLine(to: CGPoint(x: tr.x, y: tr.y + s * 0.004))
@@ -833,17 +829,17 @@ enum QuantumArtwork {
         // Emergency strobe lens on the cap shoulder.
         let lampCenter = CGPoint(x: (tl.x + tr.x) * 0.5, y: (tl.y + tr.y) * 0.5 + capH * 0.46)
         let lampR = s * 0.0030
-        ctx.setFillColor(a(P.red, 0.10))
+        ctx.setFillColor(P.red.withAlpha(0.10))
         ctx.fillEllipse(in: CGRect(x: lampCenter.x - lampR * 3.2, y: lampCenter.y - lampR * 3.2,
                                    width: lampR * 6.4, height: lampR * 6.4))
-        ctx.setFillColor(a(P.red, 0.78))
+        ctx.setFillColor(P.red.withAlpha(0.78))
         ctx.fillEllipse(in: CGRect(x: lampCenter.x - lampR, y: lampCenter.y - lampR * 0.62,
                                    width: lampR * 2, height: lampR * 1.24))
-        ctx.setFillColor(a(P.ice, 0.55))
+        ctx.setFillColor(P.ice.withAlpha(0.55))
         ctx.fillEllipse(in: CGRect(x: lampCenter.x - lampR * 0.32,
                                    y: lampCenter.y - lampR * 0.20,
                                    width: lampR * 0.64, height: lampR * 0.64))
-        ctx.setStrokeColor(a(P.red, 0.32))
+        ctx.setStrokeColor(P.red.withAlpha(0.32))
         ctx.setLineWidth(max(1, s * 0.0006))
         ctx.addEllipse(in: CGRect(x: lampCenter.x - lampR * 2.2, y: lampCenter.y - lampR * 1.0,
                                   width: lampR * 4.4, height: lampR * 2.0))
@@ -857,12 +853,12 @@ enum QuantumArtwork {
         bevel.addLine(to: tl)
         bevel.closeSubpath()
         ctx.addPath(bevel)
-        ctx.setStrokeColor(a(P.edge, 0.30))
+        ctx.setStrokeColor(P.edge.withAlpha(0.30))
         ctx.setLineWidth(max(1, s * 0.0011))
         ctx.strokePath()
 
         // Inner edge accent.
-        ctx.setStrokeColor(a(P.cyan, 0.26))
+        ctx.setStrokeColor(P.cyan.withAlpha(0.26))
         ctx.setLineWidth(max(1, s * 0.0016))
         ctx.move(to: br)
         ctx.addLine(to: tr)
@@ -891,7 +887,7 @@ enum QuantumArtwork {
         let stripTop = max(tr.y, tl.y) - h * 0.025
         let stripBottom = min(bl.y, br.y) + h * 0.025
         for (width, a0) in [(0.010, 0.035), (0.0035, 0.12), (0.0014, 0.60)] {
-            ctx.setStrokeColor(a(P.cyan, alpha * CGFloat(a0)))
+            ctx.setStrokeColor(P.cyan.withAlpha(alpha * CGFloat(a0)))
             ctx.setLineWidth(max(1, w * CGFloat(width)))
             ctx.move(to: CGPoint(x: stripX, y: stripBottom))
             ctx.addLine(to: CGPoint(x: stripX, y: stripTop))
@@ -905,7 +901,7 @@ enum QuantumArtwork {
             let r = s * 0.0016
             ctx.setFillColor(a(i % 7 == 3 ? P.amber : P.cyan, 0.60))
             ctx.fillEllipse(in: CGRect(x: stripX - r, y: y - r, width: r * 2, height: r * 2))
-            ctx.setFillColor(a(P.ice, 0.12))
+            ctx.setFillColor(P.ice.withAlpha(0.12))
             ctx.fillEllipse(in: CGRect(x: stripX - r * 2.6, y: y - r * 2.6,
                                        width: r * 5.2, height: r * 5.2))
             _ = rng.next()
@@ -923,7 +919,7 @@ enum QuantumArtwork {
         let ryBase = h * 0.064
 
         // Shadow.
-        ctx.setFillColor(a(P.black, 0.55))
+        ctx.setFillColor(P.black.withAlpha(0.55))
         ctx.fillEllipse(in: CGRect(x: cx - rxBase * 1.08, y: baseY - ryBase * 1.45,
                                    width: rxBase * 2.16, height: ryBase * 2.9))
 
@@ -943,17 +939,17 @@ enum QuantumArtwork {
             side.addLine(to: CGPoint(x: cx - rx, y: y - h * 0.020))
             side.closeSubpath()
             ctx.addPath(side)
-            ctx.setFillColor(a(P.black, 0.85))
+            ctx.setFillColor(P.black.withAlpha(0.85))
             ctx.fillPath()
 
             ctx.addEllipse(in: rect)
-            ctx.setFillColor(a(P.steel, 0.85))
+            ctx.setFillColor(P.steel.withAlpha(0.85))
             ctx.fillPath()
             if tier == 2 {
                 ctx.saveGState()
                 ctx.addEllipse(in: rect)
                 ctx.clip()
-                let top = [a(P.deep, 0.55), a(P.navy, 0.30), a(P.black, 0.85)] as CFArray
+                let top = [P.deep.withAlpha(0.55), P.navy.withAlpha(0.30), P.black.withAlpha(0.85)] as CFArray
                 if let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: top,
                                       locations: [0.0, 0.60, 1.0]) {
                     ctx.drawRadialGradient(g, startCenter: CGPoint(x: cx, y: y),
@@ -964,12 +960,12 @@ enum QuantumArtwork {
             }
 
             ctx.addEllipse(in: rect)
-            ctx.setStrokeColor(a(P.edge, 0.34))
+            ctx.setStrokeColor(P.edge.withAlpha(0.34))
             ctx.setLineWidth(max(1, s * 0.0012))
             ctx.strokePath()
             if tier == 2 {
                 ctx.addEllipse(in: rect.insetBy(dx: s * 0.002, dy: s * 0.002))
-                ctx.setStrokeColor(a(P.cyan, 0.22))
+                ctx.setStrokeColor(P.cyan.withAlpha(0.22))
                 ctx.setLineWidth(max(1, s * 0.0016))
                 ctx.strokePath()
             }
@@ -988,7 +984,7 @@ enum QuantumArtwork {
             // Radial spokes.
             for i in 0..<24 {
                 let ang = Double(i) / 24.0 * Double.pi * 2
-                ctx.setStrokeColor(a(P.cyan, 0.055))
+                ctx.setStrokeColor(P.cyan.withAlpha(0.055))
                 ctx.setLineWidth(max(1, s * 0.0005))
                 ctx.move(to: CGPoint(x: cx + CGFloat(cos(ang)) * rx * 0.34,
                                      y: y + CGFloat(sin(ang)) * ry * 0.34))
@@ -1003,7 +999,7 @@ enum QuantumArtwork {
         let rimRect = CGRect(x: cx - rxBase, y: baseY + h * 0.044 - ryBase,
                              width: rxBase * 2, height: ryBase * 2)
         ctx.addEllipse(in: rimRect)
-        ctx.setStrokeColor(a(P.cyan, 0.28))
+        ctx.setStrokeColor(P.cyan.withAlpha(0.28))
         ctx.setLineWidth(max(1, s * 0.0018))
         ctx.strokePath()
 
@@ -1011,7 +1007,7 @@ enum QuantumArtwork {
             let ang = Double(i) / 28.0 * Double.pi * 2
             let px = cx + CGFloat(cos(ang)) * rxBase * 0.995
             let py = baseY + h * 0.044 + CGFloat(sin(ang)) * ryBase * 0.995
-            ctx.setStrokeColor(a(P.edge, 0.13))
+            ctx.setStrokeColor(P.edge.withAlpha(0.13))
             ctx.setLineWidth(max(1, s * 0.0007))
             ctx.move(to: CGPoint(x: px, y: py))
             ctx.addLine(to: CGPoint(x: px, y: py - h * 0.022))
@@ -1051,7 +1047,7 @@ enum QuantumArtwork {
         ctx.setBlendMode(.screen)
         for i in -6...6 {
             let x = cx + CGFloat(i) * w * 0.020
-            ctx.setStrokeColor(a(P.cyan, 0.018))
+            ctx.setStrokeColor(P.cyan.withAlpha(0.018))
             ctx.setLineWidth(max(1, w * 0.0022))
             ctx.move(to: CGPoint(x: x, y: h * 0.13))
             ctx.addLine(to: CGPoint(x: x * 1.008, y: 0))
@@ -1062,7 +1058,7 @@ enum QuantumArtwork {
         // Light column rising from the platform to the vault.
         ctx.saveGState()
         ctx.setBlendMode(.screen)
-        let column = [a(P.cyan, 0.14), a(P.deep, 0.06), a(P.black, 0.0)] as CFArray
+        let column = [P.cyan.withAlpha(0.14), P.deep.withAlpha(0.06), P.black.withAlpha(0.0)] as CFArray
         if let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: column,
                               locations: [0.0, 0.5, 1.0]) {
             ctx.saveGState()
@@ -1088,7 +1084,7 @@ enum QuantumArtwork {
             for i in 0..<segs {
                 let a0 = Double(i) * step + 0.03
                 let a1 = a0 + step * 0.62
-                ctx.setStrokeColor(a(P.edge, CGFloat(alpha)))
+                ctx.setStrokeColor(P.edge.withAlpha(CGFloat(alpha)))
                 ctx.setLineWidth(max(1, R * 0.003))
                 ctx.addArc(center: center, radius: rr,
                            startAngle: CGFloat(a0), endAngle: CGFloat(a1), clockwise: false)
@@ -1100,7 +1096,7 @@ enum QuantumArtwork {
         // Halo.
         ctx.saveGState()
         ctx.setBlendMode(.screen)
-        let halo = [a(P.violet, 0.24), a(P.deep, 0.34), a(P.black, 0.0)] as CFArray
+        let halo = [P.violet.withAlpha(0.24), P.deep.withAlpha(0.34), P.black.withAlpha(0.0)] as CFArray
         if let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: halo,
                               locations: [0.0, 0.55, 1.0]) {
             ctx.drawRadialGradient(g, startCenter: center, startRadius: R * 0.35,
@@ -1117,7 +1113,7 @@ enum QuantumArtwork {
         ctx.saveGState()
         ctx.addPath(housing)
         ctx.clip(using: .evenOdd)
-        let metal = [a(P.steelHi, 0.95), a(P.steel, 0.95), a(P.black, 1.0)] as CFArray
+        let metal = [P.steelHi.withAlpha(0.95), P.steel.withAlpha(0.95), P.black.withAlpha(1.0)] as CFArray
         if let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: metal,
                               locations: [0.0, 0.55, 1.0]) {
             ctx.drawLinearGradient(g, start: CGPoint(x: center.x - R, y: center.y + R),
@@ -1131,7 +1127,7 @@ enum QuantumArtwork {
             ctx.addEllipse(in: CGRect(x: center.x - R * CGFloat(r),
                                       y: center.y - R * CGFloat(r),
                                       width: R * 2 * CGFloat(r), height: R * 2 * CGFloat(r)))
-            ctx.setStrokeColor(a(P.edge, CGFloat(alpha)))
+            ctx.setStrokeColor(P.edge.withAlpha(CGFloat(alpha)))
             ctx.setLineWidth(max(1, R * CGFloat(width)))
             ctx.strokePath()
         }
@@ -1139,13 +1135,13 @@ enum QuantumArtwork {
         // Specular arcs on the housing.
         ctx.saveGState()
         ctx.setBlendMode(.screen)
-        ctx.setStrokeColor(a(P.ice, 0.34))
+        ctx.setStrokeColor(P.ice.withAlpha(0.34))
         ctx.setLineWidth(max(1, R * 0.006))
         ctx.addArc(center: center, radius: R * 1.072,
                    startAngle: CGFloat(Double.pi * 0.62), endAngle: CGFloat(Double.pi * 1.24),
                    clockwise: false)
         ctx.strokePath()
-        ctx.setStrokeColor(a(P.violet, 0.34))
+        ctx.setStrokeColor(P.violet.withAlpha(0.34))
         ctx.setLineWidth(max(1, R * 0.004))
         ctx.addArc(center: center, radius: R * 1.040,
                    startAngle: CGFloat(Double.pi * 1.30), endAngle: CGFloat(Double.pi * 1.90),
@@ -1160,9 +1156,9 @@ enum QuantumArtwork {
             let p = CGPoint(x: center.x + CGFloat(cos(ang)) * r,
                             y: center.y + CGFloat(sin(ang)) * r)
             let br = R * 0.012
-            ctx.setFillColor(a(P.black, 0.8))
+            ctx.setFillColor(P.black.withAlpha(0.8))
             ctx.fillEllipse(in: CGRect(x: p.x - br, y: p.y - br, width: br * 2, height: br * 2))
-            ctx.setFillColor(a(P.steelHi, 0.55))
+            ctx.setFillColor(P.steelHi.withAlpha(0.55))
             ctx.fillEllipse(in: CGRect(x: p.x - br * 0.55, y: p.y - br * 0.55,
                                        width: br * 1.1, height: br * 1.1))
         }
@@ -1206,7 +1202,7 @@ enum QuantumArtwork {
                     options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
             }
             // Radial darkening toward the hub.
-            let radial = [a(P.black, 0.0), a(P.black, 0.55)] as CFArray
+            let radial = [P.black.withAlpha(0.0), P.black.withAlpha(0.55)] as CFArray
             if let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: radial,
                                   locations: [0.0, 1.0]) {
                 ctx.drawRadialGradient(g, startCenter: center, startRadius: innerR * 0.98,
@@ -1216,7 +1212,7 @@ enum QuantumArtwork {
             // Machined bevel lines across the plate.
             for k in 1...2 {
                 let ang = a0 + (a1 - a0) * Double(k) / 3.0
-                ctx.setStrokeColor(a(P.edge, even ? 0.10 : 0.06))
+                ctx.setStrokeColor(P.edge.withAlpha(even ? 0.10 : 0.06))
                 ctx.setLineWidth(max(1, R * 0.0016))
                 ctx.move(to: CGPoint(x: center.x + CGFloat(cos(ang - skew * 0.5)) * innerR,
                                      y: center.y + CGFloat(sin(ang - skew * 0.5)) * innerR))
@@ -1227,19 +1223,19 @@ enum QuantumArtwork {
             ctx.restoreGState()
 
             ctx.addPath(blade)
-            ctx.setStrokeColor(a(P.edge, even ? 0.52 : 0.28))
+            ctx.setStrokeColor(P.edge.withAlpha(even ? 0.52 : 0.28))
             ctx.setLineWidth(max(1, R * 0.0042))
             ctx.strokePath()
 
             // Outer bevel highlight.
-            ctx.setStrokeColor(a(P.ice, even ? 0.20 : 0.10))
+            ctx.setStrokeColor(P.ice.withAlpha(even ? 0.20 : 0.10))
             ctx.setLineWidth(max(1, R * 0.0028))
             ctx.addArc(center: center, radius: outerR,
                        startAngle: CGFloat(a0), endAngle: CGFloat(a1), clockwise: false)
             ctx.strokePath()
 
             // Leading edge glow.
-            ctx.setStrokeColor(a(P.cyan, even ? 0.26 : 0.13))
+            ctx.setStrokeColor(P.cyan.withAlpha(even ? 0.26 : 0.13))
             ctx.setLineWidth(max(1, R * 0.0026))
             ctx.move(to: CGPoint(x: center.x + CGFloat(cos(a1)) * outerR,
                                  y: center.y + CGFloat(sin(a1)) * outerR))
@@ -1253,7 +1249,7 @@ enum QuantumArtwork {
         ctx.setBlendMode(.screen)
         for i in 0..<blades {
             let ang = Double(i) * step
-            ctx.setStrokeColor(a(P.cyan, 0.10))
+            ctx.setStrokeColor(P.cyan.withAlpha(0.10))
             ctx.setLineWidth(max(1, R * 0.012))
             ctx.move(to: CGPoint(x: center.x + CGFloat(cos(ang)) * innerR,
                                  y: center.y + CGFloat(sin(ang)) * innerR))
@@ -1286,7 +1282,7 @@ enum QuantumArtwork {
             ctx.saveGState()
             ctx.addPath(bar)
             ctx.clip()
-            let colors = [a(P.steelHi, 0.95), a(P.steel, 0.95), a(P.black, 1.0)] as CFArray
+            let colors = [P.steelHi.withAlpha(0.95), P.steel.withAlpha(0.95), P.black.withAlpha(1.0)] as CFArray
             if let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors,
                                   locations: [0.0, 0.45, 1.0]) {
                 ctx.drawLinearGradient(g, start: point(r0, w0, 1), end: point(r1, w1, -1),
@@ -1294,12 +1290,12 @@ enum QuantumArtwork {
             }
             ctx.restoreGState()
             ctx.addPath(bar)
-            ctx.setStrokeColor(a(P.edge, 0.45))
+            ctx.setStrokeColor(P.edge.withAlpha(0.45))
             ctx.setLineWidth(max(1, R * 0.0035))
             ctx.strokePath()
 
             // Energy seam down the bar.
-            ctx.setStrokeColor(a(P.cyan, 0.22))
+            ctx.setStrokeColor(P.cyan.withAlpha(0.22))
             ctx.setLineWidth(max(1, R * 0.0030))
             ctx.move(to: point(r0 + R * 0.05, 0, 0))
             ctx.addLine(to: point(r1 - R * 0.03, 0, 0))
@@ -1311,7 +1307,7 @@ enum QuantumArtwork {
                 let r = r0 + (r1 - r0) * t
                 let p = point(r, 0, 0)
                 let br = R * 0.008
-                ctx.setFillColor(a(P.ice, 0.30))
+                ctx.setFillColor(P.ice.withAlpha(0.30))
                 ctx.fillEllipse(in: CGRect(x: p.x - br, y: p.y - br, width: br * 2, height: br * 2))
             }
         }
@@ -1327,14 +1323,14 @@ enum QuantumArtwork {
                                        width: rr * 2 * (1.0 - CGFloat(width)),
                                        height: rr * 2 * (1.0 - CGFloat(width))))
             ctx.addPath(ring)
-            ctx.setFillColor(a(P.steel, 0.92))
+            ctx.setFillColor(P.steel.withAlpha(0.92))
             ctx.fillPath(using: .evenOdd)
             ctx.addPath(ring)
-            ctx.setStrokeColor(a(P.edge, 0.34))
+            ctx.setStrokeColor(P.edge.withAlpha(0.34))
             ctx.setLineWidth(max(1, R * 0.0025))
             ctx.strokePath()
             ctx.addPath(ring)
-            ctx.setStrokeColor(a(P.violet, 0.25))
+            ctx.setStrokeColor(P.violet.withAlpha(0.25))
             ctx.setLineWidth(max(1, R * 0.0010))
             ctx.strokePath()
 
@@ -1343,9 +1339,9 @@ enum QuantumArtwork {
                 let p = CGPoint(x: center.x + CGFloat(cos(ang)) * rr,
                                 y: center.y + CGFloat(sin(ang)) * rr)
                 let br = R * 0.007
-                ctx.setFillColor(a(P.black, 0.8))
+                ctx.setFillColor(P.black.withAlpha(0.8))
                 ctx.fillEllipse(in: CGRect(x: p.x - br, y: p.y - br, width: br * 2, height: br * 2))
-                ctx.setFillColor(a(P.steelHi, 0.55))
+                ctx.setFillColor(P.steelHi.withAlpha(0.55))
                 ctx.fillEllipse(in: CGRect(x: p.x - br * 0.55, y: p.y - br * 0.55,
                                            width: br * 1.1, height: br * 1.1))
             }
@@ -1358,10 +1354,10 @@ enum QuantumArtwork {
         collar.addEllipse(in: CGRect(x: center.x - innerR * 0.99, y: center.y - innerR * 0.99,
                                      width: innerR * 1.98, height: innerR * 1.98))
         ctx.addPath(collar)
-        ctx.setFillColor(a(P.steel, 0.95))
+        ctx.setFillColor(P.steel.withAlpha(0.95))
         ctx.fillPath(using: .evenOdd)
         ctx.addPath(collar)
-        ctx.setStrokeColor(a(P.edge, 0.40))
+        ctx.setStrokeColor(P.edge.withAlpha(0.40))
         ctx.setLineWidth(max(1, R * 0.0025))
         ctx.strokePath()
 
@@ -1371,12 +1367,12 @@ enum QuantumArtwork {
             let p = CGPoint(x: center.x + CGFloat(cos(ang)) * r,
                             y: center.y + CGFloat(sin(ang)) * r)
             let br = R * 0.008
-            ctx.setFillColor(a(P.steelHi, 0.6))
+            ctx.setFillColor(P.steelHi.withAlpha(0.6))
             ctx.fillEllipse(in: CGRect(x: p.x - br, y: p.y - br, width: br * 2, height: br * 2))
         }
 
         // Aperture.
-        let ap = [P.black, a(P.deep, 0.85), P.black] as CFArray
+        let ap = [P.black, P.deep.withAlpha(0.85), P.black] as CFArray
         if let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: ap,
                               locations: [0.0, 0.7, 1.0]) {
             ctx.saveGState()
@@ -1392,14 +1388,14 @@ enum QuantumArtwork {
         ctx.saveGState()
         for i in 0..<10 {
             let ang = Double(i) / 10.0 * Double.pi * 2
-            ctx.setStrokeColor(a(P.steelHi, 0.55))
+            ctx.setStrokeColor(P.steelHi.withAlpha(0.55))
             ctx.setLineWidth(max(1, R * 0.010))
             ctx.move(to: CGPoint(x: center.x + CGFloat(cos(ang)) * innerR * 0.42,
                                  y: center.y + CGFloat(sin(ang)) * innerR * 0.42))
             ctx.addLine(to: CGPoint(x: center.x + CGFloat(cos(ang)) * innerR * 0.90,
                                     y: center.y + CGFloat(sin(ang)) * innerR * 0.90))
             ctx.strokePath()
-            ctx.setStrokeColor(a(P.cyan, 0.16))
+            ctx.setStrokeColor(P.cyan.withAlpha(0.16))
             ctx.setLineWidth(max(1, R * 0.0022))
             ctx.move(to: CGPoint(x: center.x + CGFloat(cos(ang + 0.045)) * innerR * 0.50,
                                  y: center.y + CGFloat(sin(ang + 0.045)) * innerR * 0.50))
@@ -1412,7 +1408,7 @@ enum QuantumArtwork {
         // Aperture rim.
         ctx.addEllipse(in: CGRect(x: center.x - innerR * 0.97, y: center.y - innerR * 0.97,
                                   width: innerR * 1.94, height: innerR * 1.94))
-        ctx.setStrokeColor(a(P.cyan, 0.35))
+        ctx.setStrokeColor(P.cyan.withAlpha(0.35))
         ctx.setLineWidth(max(1, R * 0.004))
         ctx.strokePath()
 
@@ -1426,7 +1422,7 @@ enum QuantumArtwork {
             let cp = CGPath(roundedRect: clamp, cornerWidth: R * 0.012,
                             cornerHeight: R * 0.012, transform: nil)
             ctx.addPath(cp)
-            ctx.setFillColor(a(P.steel, 0.98))
+            ctx.setFillColor(P.steel.withAlpha(0.98))
             ctx.fillPath()
 
             // Hazard stripes across the clamp pad.
@@ -1444,7 +1440,7 @@ enum QuantumArtwork {
                     stripe.addLine(to: CGPoint(x: stripeX + R * 0.021, y: R * 0.05))
                     stripe.closeSubpath()
                     ctx.addPath(stripe)
-                    ctx.setFillColor(a(P.amber, 0.30))
+                    ctx.setFillColor(P.amber.withAlpha(0.30))
                     ctx.fillPath()
                 }
                 stripeX += R * 0.018
@@ -1453,10 +1449,10 @@ enum QuantumArtwork {
             ctx.restoreGState()
 
             ctx.addPath(cp)
-            ctx.setStrokeColor(a(P.edge, 0.55))
+            ctx.setStrokeColor(P.edge.withAlpha(0.55))
             ctx.setLineWidth(max(1, R * 0.0025))
             ctx.strokePath()
-            ctx.setFillColor(a(P.cyan, 0.55))
+            ctx.setFillColor(P.cyan.withAlpha(0.55))
             let dot = R * 0.010
             ctx.fillEllipse(in: CGRect(x: R * 1.04 - dot, y: -dot,
                                        width: dot * 2, height: dot * 2))
@@ -1487,7 +1483,7 @@ enum QuantumArtwork {
         ctx.setBlendMode(.screen)
 
         // Fine machined arc between the tick ring and the housing.
-        ctx.setStrokeColor(a(P.edge, 0.22))
+        ctx.setStrokeColor(P.edge.withAlpha(0.22))
         ctx.setLineWidth(max(1, R * 0.0016))
         ctx.addArc(center: center, radius: R * 1.185,
                    startAngle: CGFloat(Double.pi * 0.10),
@@ -1507,13 +1503,13 @@ enum QuantumArtwork {
         ]
         for (angle, text) in labels {
             drawRingText(ctx, text, center: center, angle: angle, radius: R * 1.205,
-                         size: R * 0.038, color: a(P.cyan, 0.30), kern: R * 0.010)
+                         size: R * 0.038, color: P.cyan.withAlpha(0.30), kern: R * 0.010)
         }
 
         // Hairline seams radiating across the housing band.
         for i in 0..<48 {
             let angle = Double(i) / 48.0 * Double.pi * 2.0
-            ctx.setStrokeColor(a(P.edge, i % 4 == 0 ? 0.10 : 0.04))
+            ctx.setStrokeColor(P.edge.withAlpha(i % 4 == 0 ? 0.10 : 0.04))
             ctx.setLineWidth(max(1, R * 0.0009))
             ctx.move(to: CGPoint(x: center.x + CGFloat(cos(angle)) * R * 1.098,
                                  y: center.y + CGFloat(sin(angle)) * R * 1.098))
@@ -1536,7 +1532,7 @@ enum QuantumArtwork {
         for (fx, fy, fr, alpha) in [(0.28, 0.585, 0.34, 0.07),
                                     (0.72, 0.585, 0.34, 0.07),
                                     (0.50, 0.560, 0.50, 0.05)] {
-            let colors = [a(P.cyan, CGFloat(alpha)), a(P.deep, 0.0)] as CFArray
+            let colors = [P.cyan.withAlpha(CGFloat(alpha)), P.deep.withAlpha(0.0)] as CFArray
             if let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors,
                                   locations: [0.0, 1.0]) {
                 ctx.drawRadialGradient(g,
@@ -1549,7 +1545,7 @@ enum QuantumArtwork {
         }
 
         // Core bloom.
-        let bloom = [a(P.cyan, 0.10), a(P.violet, 0.06), a(P.black, 0.0)] as CFArray
+        let bloom = [P.cyan.withAlpha(0.10), P.violet.withAlpha(0.06), P.black.withAlpha(0.0)] as CFArray
         if let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: bloom,
                               locations: [0.0, 0.35, 1.0]) {
             ctx.drawRadialGradient(g, startCenter: center, startRadius: 0,
@@ -1561,7 +1557,7 @@ enum QuantumArtwork {
     private static func drawVignette(_ ctx: CGContext, w: CGFloat, h: CGFloat, s: CGFloat,
                                      center: CGPoint) {
         ctx.saveGState()
-        let colors = [a(P.black, 0.0), a(P.black, 0.10), a(P.black, 0.55)] as CFArray
+        let colors = [P.black.withAlpha(0.0), P.black.withAlpha(0.10), P.black.withAlpha(0.55)] as CFArray
         if let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors,
                               locations: [0.45, 0.75, 1.0]) {
             ctx.drawRadialGradient(g, startCenter: center, startRadius: 0,
@@ -1569,7 +1565,7 @@ enum QuantumArtwork {
                                    options: [])
         }
         // Corner darkening.
-        let corners = [a(P.black, 0.35), a(P.black, 0.0)] as CFArray
+        let corners = [P.black.withAlpha(0.35), P.black.withAlpha(0.0)] as CFArray
         if let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: corners,
                               locations: [0.0, 1.0]) {
             for c in [CGPoint(x: 0, y: 0), CGPoint(x: w, y: 0),

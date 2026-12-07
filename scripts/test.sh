@@ -23,7 +23,7 @@ cp tests/test_main.swift "$BUILD/main.swift"
 
 swiftc -target "$(uname -m)-apple-macosx14.0" \
   -module-cache-path "$ROOT/build/.module-cache" \
-  Sources/QuantumScene.swift "$BUILD/main.swift" \
+  Sources/QuantumColors.swift Sources/QuantumScene.swift "$BUILD/main.swift" \
   -o "$BUILD/TestScene"
 
 "$BUILD/TestScene"

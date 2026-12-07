@@ -40,7 +40,7 @@ live:
 bench:
 	swiftc -O -target "$$(uname -m)-apple-macosx14.0" \
 		-module-cache-path build/.module-cache \
-		Sources/QuantumScene.swift tools/Bench/main.swift \
+		Sources/QuantumColors.swift Sources/QuantumScene.swift tools/Bench/main.swift \
 		-o build/BenchScene \
 		-framework AppKit -framework QuartzCore -framework CoreGraphics
 	./build/BenchScene

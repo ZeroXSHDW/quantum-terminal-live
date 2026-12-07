@@ -7,6 +7,17 @@ import CoreGraphics
 /// are defined as computed properties or kept in their respective files with
 /// clear documentation.
 
+/// CGColor extension providing the alpha-adjustment helper used across the
+/// renderer, artwork generator and icon maker. Replaces the per-file `a()`
+/// helper functions with a cleaner method-based API.
+extension CGColor {
+    /// Returns a copy of this color with the given alpha value.
+    /// Falls back to the original color if the copy fails.
+    func withAlpha(_ alpha: CGFloat) -> CGColor {
+        copy(alpha: alpha) ?? self
+    }
+}
+
 /// Color palette for the Quantum Scene renderer.
 /// Mirrors the original `QuantumScene.C` enum for backward compatibility.
 enum SceneColors {

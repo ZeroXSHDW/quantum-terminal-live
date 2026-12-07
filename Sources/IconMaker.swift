@@ -19,10 +19,6 @@ enum AppIconArt {
         static let red = CGColor(red: 1.000, green: 0.160, blue: 0.360, alpha: 1)
     }
 
-    private static func a(_ c: CGColor, _ alpha: CGFloat) -> CGColor {
-        c.copy(alpha: alpha) ?? c
-    }
-
     static func render(pixelSize: Int) -> CGImage {
         let space = CGColorSpaceCreateDeviceRGB()
         guard let ctx = CGContext(data: nil, width: pixelSize, height: pixelSize,
@@ -67,7 +63,7 @@ enum AppIconArt {
         }
 
         // Central vault glow.
-        let glow = [a(C.edge, 0.34), a(C.deep, 0.30), a(C.black, 0.0)] as CFArray
+        let glow = [C.edge.withAlpha(0.34), C.deep.withAlpha(0.30), C.black.withAlpha(0.0)] as CFArray
         if let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: glow,
                               locations: [0.0, 0.48, 1.0]) {
             ctx.drawRadialGradient(g, startCenter: center, startRadius: 20,
@@ -77,7 +73,7 @@ enum AppIconArt {
         // Hex lattice etched into the plate.
         ctx.saveGState()
         ctx.setBlendMode(.screen)
-        ctx.setStrokeColor(a(C.edge, 0.045))
+        ctx.setStrokeColor(C.edge.withAlpha(0.045))
         ctx.setLineWidth(2.2)
         let step: CGFloat = 74
         for row in -6...8 {
@@ -101,7 +97,7 @@ enum AppIconArt {
         // Scanlines.
         var y: CGFloat = 60
         while y < 980 {
-            ctx.setFillColor(a(C.black, 0.16))
+            ctx.setFillColor(C.black.withAlpha(0.16))
             ctx.fill(CGRect(x: 44, y: y, width: 936, height: 1.2))
             y += 4.5
         }
@@ -110,18 +106,18 @@ enum AppIconArt {
 
         // Plate rim.
         ctx.addPath(plate)
-        ctx.setStrokeColor(a(C.edge, 0.55))
+        ctx.setStrokeColor(C.edge.withAlpha(0.55))
         ctx.setLineWidth(5)
         ctx.strokePath()
         ctx.addPath(CGPath(roundedRect: box.insetBy(dx: 16, dy: 16),
                            cornerWidth: 194, cornerHeight: 194, transform: nil))
-        ctx.setStrokeColor(a(C.ice, 0.10))
+        ctx.setStrokeColor(C.ice.withAlpha(0.10))
         ctx.setLineWidth(2)
         ctx.strokePath()
 
         // HUD corner brackets.
         ctx.saveGState()
-        ctx.setStrokeColor(a(C.green, 0.55))
+        ctx.setStrokeColor(C.green.withAlpha(0.55))
         ctx.setLineWidth(6)
         let corners: [(CGPoint, CGFloat, CGFloat)] = [
             (CGPoint(x: 96, y: 928), 1, -1),
@@ -143,9 +139,9 @@ enum AppIconArt {
         let lampAngle = Double.pi * 0.32
         let lamp = CGPoint(x: center.x + CGFloat(cos(lampAngle)) * 404,
                            y: center.y + CGFloat(sin(lampAngle)) * 404)
-        ctx.setFillColor(a(C.red, 0.85))
+        ctx.setFillColor(C.red.withAlpha(0.85))
         ctx.fillEllipse(in: CGRect(x: lamp.x - 9, y: lamp.y - 9, width: 18, height: 18))
-        ctx.setFillColor(a(C.red, 0.16))
+        ctx.setFillColor(C.red.withAlpha(0.16))
         ctx.fillEllipse(in: CGRect(x: lamp.x - 26, y: lamp.y - 26, width: 52, height: 52))
     }
 
@@ -153,7 +149,7 @@ enum AppIconArt {
         let outerR: CGFloat = 352
 
         // Outer bloom.
-        let bloom = [a(C.green, 0.20), a(C.edge, 0.06), a(C.black, 0.0)] as CFArray
+        let bloom = [C.green.withAlpha(0.20), C.edge.withAlpha(0.06), C.black.withAlpha(0.0)] as CFArray
         if let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: bloom,
                               locations: [0.0, 0.45, 1.0]) {
             ctx.drawRadialGradient(g, startCenter: center, startRadius: outerR * 0.6,
@@ -169,7 +165,7 @@ enum AppIconArt {
         ctx.addPath(band)
         ctx.saveGState()
         ctx.clip(using: .evenOdd)
-        let metal = [a(C.steelHi, 0.98), a(C.steel, 0.98), a(C.black, 1.0)] as CFArray
+        let metal = [C.steelHi.withAlpha(0.98), C.steel.withAlpha(0.98), C.black.withAlpha(1.0)] as CFArray
         if let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: metal,
                               locations: [0.0, 0.52, 1.0]) {
             ctx.drawLinearGradient(g, start: CGPoint(x: center.x - outerR, y: center.y + outerR),
@@ -178,7 +174,7 @@ enum AppIconArt {
         }
         ctx.restoreGState()
         ctx.addPath(band)
-        ctx.setStrokeColor(a(C.edge, 0.78))
+        ctx.setStrokeColor(C.edge.withAlpha(0.78))
         ctx.setLineWidth(4)
         ctx.strokePath()
 
@@ -188,9 +184,9 @@ enum AppIconArt {
                 let ang = Double(i) / 28.0 * Double.pi * 2.0
                 let p = CGPoint(x: center.x + CGFloat(cos(ang)) * outerR * 0.945,
                                 y: center.y + CGFloat(sin(ang)) * outerR * 0.945)
-                ctx.setFillColor(a(C.black, 0.9))
+                ctx.setFillColor(C.black.withAlpha(0.9))
                 ctx.fillEllipse(in: CGRect(x: p.x - 8, y: p.y - 8, width: 16, height: 16))
-                ctx.setFillColor(a(C.ice, 0.32))
+                ctx.setFillColor(C.ice.withAlpha(0.32))
                 ctx.fillEllipse(in: CGRect(x: p.x - 4, y: p.y - 4, width: 8, height: 8))
             }
         }
@@ -250,17 +246,17 @@ enum AppIconArt {
             ctx.restoreGState()
 
             ctx.addPath(blade)
-            ctx.setStrokeColor(a(C.edge, i % 2 == 0 ? 0.80 : 0.50))
+            ctx.setStrokeColor(C.edge.withAlpha(i % 2 == 0 ? 0.80 : 0.50))
             ctx.setLineWidth(4.5)
             ctx.strokePath()
 
             ctx.addPath(blade)
-            ctx.setStrokeColor(a(C.green, 0.18))
+            ctx.setStrokeColor(C.green.withAlpha(0.18))
             ctx.setLineWidth(1.6)
             ctx.strokePath()
 
             // Bright leading edge.
-            ctx.setStrokeColor(a(C.ice, i % 2 == 0 ? 0.38 : 0.20))
+            ctx.setStrokeColor(C.ice.withAlpha(i % 2 == 0 ? 0.38 : 0.20))
             ctx.setLineWidth(3)
             ctx.addArc(center: center, radius: bladeR,
                        startAngle: CGFloat(a0), endAngle: CGFloat(a1), clockwise: false)
@@ -275,10 +271,10 @@ enum AppIconArt {
         ring.addEllipse(in: CGRect(x: center.x - ringR * 0.925, y: center.y - ringR * 0.925,
                                    width: ringR * 1.85, height: ringR * 1.85))
         ctx.addPath(ring)
-        ctx.setFillColor(a(C.steel, 0.96))
+        ctx.setFillColor(C.steel.withAlpha(0.96))
         ctx.fillPath(using: .evenOdd)
         ctx.addPath(ring)
-        ctx.setStrokeColor(a(C.edge, 0.62))
+        ctx.setStrokeColor(C.edge.withAlpha(0.62))
         ctx.setLineWidth(3.4)
         ctx.strokePath()
 
@@ -290,10 +286,10 @@ enum AppIconArt {
         collar.addEllipse(in: CGRect(x: center.x - collarR * 0.92, y: center.y - collarR * 0.92,
                                      width: collarR * 1.84, height: collarR * 1.84))
         ctx.addPath(collar)
-        ctx.setFillColor(a(C.steel, 0.98))
+        ctx.setFillColor(C.steel.withAlpha(0.98))
         ctx.fillPath(using: .evenOdd)
         ctx.addPath(collar)
-        ctx.setStrokeColor(a(C.edge, 0.70))
+        ctx.setStrokeColor(C.edge.withAlpha(0.70))
         ctx.setLineWidth(3.2)
         ctx.strokePath()
 
@@ -302,7 +298,7 @@ enum AppIconArt {
         aperture.addEllipse(in: CGRect(x: center.x - innerR, y: center.y - innerR,
                                        width: innerR * 2, height: innerR * 2))
         ctx.addPath(aperture)
-        ctx.setFillColor(a(C.black, 0.98))
+        ctx.setFillColor(C.black.withAlpha(0.98))
         ctx.fillPath()
 
         // Hex core plate.
@@ -316,17 +312,17 @@ enum AppIconArt {
         }
         hex.closeSubpath()
         ctx.addPath(hex)
-        ctx.setFillColor(a(C.black, 0.96))
+        ctx.setFillColor(C.black.withAlpha(0.96))
         ctx.fillPath()
         for (width, alpha) in [(20.0, 0.06), (9.0, 0.16), (3.6, 0.85)] {
             ctx.addPath(hex)
-            ctx.setStrokeColor(a(C.green, alpha))
+            ctx.setStrokeColor(C.green.withAlpha(alpha))
             ctx.setLineWidth(CGFloat(width))
             ctx.strokePath()
         }
 
         // Hex aura.
-        let aura = [a(C.green, 0.30), a(C.edge, 0.08), a(C.black, 0.0)] as CFArray
+        let aura = [C.green.withAlpha(0.30), C.edge.withAlpha(0.08), C.black.withAlpha(0.0)] as CFArray
         if let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: aura,
                               locations: [0.0, 0.55, 1.0]) {
             ctx.drawRadialGradient(g, startCenter: center, startRadius: hexR * 0.6,
@@ -346,7 +342,7 @@ enum AppIconArt {
 
         // Shackle.
         let shackleR: CGFloat = 32
-        ctx.setStrokeColor(a(C.ice, 0.95))
+        ctx.setStrokeColor(C.ice.withAlpha(0.95))
         ctx.setLineWidth(15)
         ctx.addArc(center: CGPoint(x: center.x, y: body.maxY + 2),
                    radius: shackleR,
@@ -356,7 +352,7 @@ enum AppIconArt {
         ctx.strokePath()
 
         // Glow behind the body.
-        let glow = [a(C.green, 0.45), a(C.green, 0.0)] as CFArray
+        let glow = [C.green.withAlpha(0.45), C.green.withAlpha(0.0)] as CFArray
         if let g = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: glow,
                               locations: [0.0, 1.0]) {
             ctx.drawRadialGradient(g, startCenter: center, startRadius: 10,
@@ -367,17 +363,17 @@ enum AppIconArt {
         let bodyPath = CGPath(roundedRect: body, cornerWidth: corner,
                               cornerHeight: corner, transform: nil)
         ctx.addPath(bodyPath)
-        ctx.setFillColor(a(C.black, 0.95))
+        ctx.setFillColor(C.black.withAlpha(0.95))
         ctx.fillPath()
         ctx.addPath(bodyPath)
-        ctx.setStrokeColor(a(C.ice, 0.92))
+        ctx.setStrokeColor(C.ice.withAlpha(0.92))
         ctx.setLineWidth(6)
         ctx.strokePath()
 
         // Keyhole.
         let keyR: CGFloat = 13
         let keyCenter = CGPoint(x: center.x, y: body.midY + 8)
-        ctx.setFillColor(a(C.ice, 0.96))
+        ctx.setFillColor(C.ice.withAlpha(0.96))
         ctx.fillEllipse(in: CGRect(x: keyCenter.x - keyR, y: keyCenter.y - keyR,
                                    width: keyR * 2, height: keyR * 2))
         let slot = CGMutablePath()
@@ -390,7 +386,7 @@ enum AppIconArt {
         ctx.fillPath()
 
         // Pulse ring.
-        ctx.setStrokeColor(a(C.green, 0.30))
+        ctx.setStrokeColor(C.green.withAlpha(0.30))
         ctx.setLineWidth(3)
         ctx.strokeEllipse(in: CGRect(x: center.x - 168, y: center.y - 168,
                                      width: 336, height: 336))

@@ -38,32 +38,32 @@ TARGET="$(uname -m)-apple-macosx14.0"
 SWIFT=(swiftc -O -target "$TARGET" -module-cache-path "$BUILD/.module-cache")
 
 echo "==> QuantumTerminalLive"
-"${SWIFT[@]}" Sources/QuantumScene.swift "$BUILD/live/main.swift" \
+"${SWIFT[@]}" Sources/QuantumColors.swift Sources/QuantumScene.swift "$BUILD/live/main.swift" \
   -o "$BUILD/QuantumTerminalLive" \
   -framework AppKit -framework QuartzCore -framework ImageIO
 
 echo "==> QuantumLoopMaker"
-"${SWIFT[@]}" Sources/QuantumScene.swift "$BUILD/loop/main.swift" \
+"${SWIFT[@]}" Sources/QuantumColors.swift Sources/QuantumScene.swift "$BUILD/loop/main.swift" \
   -o "$BUILD/QuantumLoopMaker" \
   -framework AVFoundation -framework AppKit -framework CoreGraphics -framework CoreVideo
 
 echo "==> RenderArtwork"
-"${SWIFT[@]}" Sources/QuantumArtwork.swift "$BUILD/artwork/main.swift" \
+"${SWIFT[@]}" Sources/QuantumColors.swift Sources/QuantumArtwork.swift "$BUILD/artwork/main.swift" \
   -o "$BUILD/RenderArtwork" \
   -framework AppKit -framework CoreGraphics
 
 echo "==> RenderFrame"
-"${SWIFT[@]}" Sources/QuantumArtwork.swift Sources/QuantumScene.swift "$BUILD/frame/main.swift" \
+"${SWIFT[@]}" Sources/QuantumColors.swift Sources/QuantumArtwork.swift Sources/QuantumScene.swift "$BUILD/frame/main.swift" \
   -o "$BUILD/RenderFrame" \
   -framework AppKit -framework CoreGraphics
 
 echo "==> RenderPreview"
-"${SWIFT[@]}" Sources/QuantumArtwork.swift Sources/QuantumScene.swift "$BUILD/preview/main.swift" \
+"${SWIFT[@]}" Sources/QuantumColors.swift Sources/QuantumArtwork.swift Sources/QuantumScene.swift "$BUILD/preview/main.swift" \
   -o "$BUILD/RenderPreview" \
   -framework AppKit -framework CoreGraphics -framework ImageIO
 
 echo "==> IconMaker"
-"${SWIFT[@]}" "$BUILD/icon/main.swift" \
+"${SWIFT[@]}" Sources/QuantumColors.swift "$BUILD/icon/main.swift" \
   -o "$BUILD/IconMaker" \
   -framework AppKit -framework CoreGraphics
 
