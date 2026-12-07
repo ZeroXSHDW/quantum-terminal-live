@@ -1430,7 +1430,7 @@ enum QuantumScene {
             let start = time * omega * ring.speed + ring.phase
             let end = start + ring.span
             for (mult, alpha) in [(5.0, 0.045), (2.5, 0.11), (1.0, 0.55)] {
-                ctx.setStrokeColor(a(ring.color, CGFloat(alpha)))
+                ctx.setStrokeColor(ring.color.withAlpha(CGFloat(alpha)))
                 ctx.setLineWidth(max(1, s * ring.width * CGFloat(mult)))
                 ctx.addArc(center: center, radius: r,
                            startAngle: CGFloat(start), endAngle: CGFloat(end),
@@ -1444,7 +1444,7 @@ enum QuantumScene {
             ctx.setFillColor(C.ice.withAlpha(0.75))
             ctx.fillEllipse(in: CGRect(x: head.x - dot, y: head.y - dot,
                                        width: dot * 2, height: dot * 2))
-            ctx.setFillColor(a(ring.color, 0.22))
+            ctx.setFillColor(ring.color.withAlpha(0.22))
             ctx.fillEllipse(in: CGRect(x: head.x - dot * 3, y: head.y - dot * 3,
                                        width: dot * 6, height: dot * 6))
         }
@@ -2025,7 +2025,7 @@ enum QuantumScene {
                 let alpha: CGFloat = live ? 0.88 : (filled ? 0.42 : 0.10)
                 let tx = x + CGFloat(i) * tickW
                 let height = live ? tickH * 1.35 : tickH
-                ctx.setFillColor(a(live ? C.ice : C.cyan, alpha))
+                ctx.setFillColor((live ? C.ice : C.cyan).withAlpha(alpha))
                 ctx.fill(CGRect(x: tx, y: barY, width: max(1, tickW * 0.62), height: height))
             }
             let headX = x + CGFloat(Double(reading.second) + reading.fraction) / 60.0 * barW
@@ -2463,7 +2463,7 @@ enum QuantumScene {
             let tag = "[" + entry.0.padding(toLength: 5, withPad: " ", startingAt: 0) + "]"
             let tagX = tx + textWidth(timestamp, size: micro * 0.94, kern: kern) + micro * 0.7
             drawLabel(ctx, tag, at: CGPoint(x: tagX, y: y), size: micro * 0.94,
-                      color: a(logColor(entry.0), 0.80), rightAligned: false, kern: kern)
+                      color: logColor(entry.0).withAlpha(0.80), rightAligned: false, kern: kern)
 
             let msgX = tagX + textWidth(tag, size: micro * 0.94, kern: kern) + micro * 0.7
             drawLabel(ctx, entry.1, at: CGPoint(x: msgX, y: y), size: micro * 0.94,
@@ -2553,7 +2553,7 @@ enum QuantumScene {
         for (index, hop) in hops.enumerated() {
             let y = h * 0.123 - CGFloat(index) * h * 0.015
             drawLabel(ctx, hop.0, at: CGPoint(x: rx, y: y), size: micro * 0.94,
-                      color: a(hop.2, index == 2 ? 0.62 : 0.38), rightAligned: true, kern: kern)
+                      color: hop.2.withAlpha(index == 2 ? 0.62 : 0.38), rightAligned: true, kern: kern)
         }
 
         let chainY = h * 0.077
