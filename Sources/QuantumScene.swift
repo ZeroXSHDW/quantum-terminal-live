@@ -2598,7 +2598,7 @@ enum QuantumScene {
                 let caption = "DEFCON \(level) // \(level >= 4 ? "SEVERE" : "ELEVATED")"
                 let cw = textWidth(caption, size: micro, kern: kern)
                 drawLabel(ctx, caption, at: CGPoint(x: cx - cw * 0.5, y: h * 0.927),
-                          size: micro, color: a(level >= 4 ? C.red : C.amber, 0.42),
+                          size: micro, color: (level >= 4 ? C.red : C.amber).withAlpha(0.42),
                           rightAligned: false, kern: kern)
             }
             return
@@ -2612,7 +2612,7 @@ enum QuantumScene {
         for i in 0..<5 {
             let lit = i < level
             let color: CGColor = alerting ? C.red : (i >= 3 ? C.red : C.amber)
-            ctx.setFillColor(a(lit ? color : C.blue,
+            ctx.setFillColor((lit ? color : C.blue).withAlpha(
                                lit ? (alerting ? 0.78 : 0.58) : 0.10))
             ctx.fill(CGRect(x: startX + CGFloat(i) * (barW + gap), y: h * 0.936,
                             width: barW, height: barH))
