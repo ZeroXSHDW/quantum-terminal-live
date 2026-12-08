@@ -99,6 +99,7 @@ After applying refactoring changes:
 | P2 | ✅ Remove duplicate documentation | COMPLETE |
 | P3 | Consolidate color definitions in `QuantumColors.swift` | PRESERVED (Intentional variations) |
 | P4 | ✅ Consolidate `a()` helper function | COMPLETE |
+| P5 | ✅ Remove duplicate `corePulseFreq` constant | COMPLETE |
 
 ---
 
@@ -108,6 +109,7 @@ After applying refactoring changes:
 
 1. **Sources/QuantumScene.swift** - Added `@testable import QuantumColors`, replaced all `a(color, alpha)` calls with `.withAlpha(alpha)`
 2. **Sources/QuantumArtwork.swift** - Added `@testable import QuantumColors`, replaced all `a(color, alpha)` calls with `.withAlpha(alpha)`
+3. **Sources/QuantumScene.swift** - Removed duplicate `corePulseFreq` constant (identical to `corePulseFrequency`)
 
 ### Lines Summary
 
@@ -115,6 +117,7 @@ After applying refactoring changes:
 |-------------|-------|
 | `a()` function calls replaced | ~50 calls across 2 files |
 | Import statements added | 2 imports |
+| Duplicate constants removed | 3 lines (constant + doc comment + blank line) |
 
 ---
 

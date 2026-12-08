@@ -201,9 +201,6 @@ enum QuantumScene {
 
     // MARK: - Core
 
-    /// Core pulse frequency (4× omega = 4 cycles per loop).
-    static let corePulseFreq: Double = 4.0
-
     /// Core pulse minimum baseline (0.82) and amplitude (0.18).
     static let corePulseMin: CGFloat = 0.82
     static let corePulseAmp: CGFloat = 0.18
