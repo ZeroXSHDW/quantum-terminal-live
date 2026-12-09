@@ -1882,9 +1882,12 @@ testBaseCameraExactBoundaries()
 testDashPhaseSeam()
 testDashPhaseMonotonicity()
 testDashPhaseEdgeCases()
+testDashPhaseNegativePeriod()
 testChronoEquality()
 testRenderEdgeSizes()
 testZoneLabel()
+testRenderDetailLow()
+testRenderWallClock()
 
 print("\n=== \(checks - failures)/\(checks) checks passed ===")
 
