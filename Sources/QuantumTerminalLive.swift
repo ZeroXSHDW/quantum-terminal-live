@@ -569,6 +569,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         intensityItem.submenu = intensityMenu
         menu.addItem(intensityItem)
 
+        // Render Quality menu
+        let qualityItem = NSMenuItem(title: "Render Quality", action: nil, keyEquivalent: "")
+        let qualityMenu = NSMenu()
+        for (name, quality) in [("Ultra High", .ultraHigh), ("High", .high),
+                                 ("Medium", .medium), ("Low", .low), ("Minimal", .minimal)] {
+            let item = NSMenuItem(title: name, action: #selector(setQuality(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = quality
+            item.state = currentQuality == quality ? .on : .off
+            item.accessibilityLabel = "\(name) render quality"
+            qualityMenu.addItem(item)
+        }
+        qualityItem.submenu = qualityMenu
+        menu.addItem(qualityItem)
+
         menu.addItem(.separator())
 
         let aerialItem = NSMenuItem(title: "Open Aerial…", action: #selector(openAerial(_:)),
