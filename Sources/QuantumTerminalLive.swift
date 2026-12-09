@@ -317,6 +317,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.setActivationPolicy(.accessory)
         setupStatusItem()
 
+        // Register default UserDefaults values for robust initialization.
+        // This ensures predictable behavior if the defaults file is manually edited
+        // or corrupted with incorrect types.
+        UserDefaults.standard.register(defaults: [
+            "RenderQuality": QuantumScene.RenderQuality.high.rawValue
+        ])
+
         // App Nap must not throttle a wallpaper that is supposed to stay live.
         activityToken = ProcessInfo.processInfo.beginActivity(
             options: [.userInitiatedAllowingIdleSystemSleep,
@@ -401,6 +408,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let canvas = QuantumCanvas(imageURL: imageURL, maxPixelSize: workingPixelSize)
             if effectivelyPaused { canvas.pauseAnimation() }
             canvas.setOverlayOpacity(CGFloat(overlayIntensity))
+            canvas.renderQuality = currentQuality
             window.contentView = canvas
             window.orderFrontRegardless()
             windows.append(window)
@@ -636,6 +644,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         UserDefaults.standard.set(value, forKey: "OverlayIntensity")
         for window in windows {
             (window.contentView as? QuantumCanvas)?.setOverlayOpacity(CGFloat(value))
+        }
+        rebuildMenu()
+    }
+
+    @objc private func setQuality(_ sender: Any?) {
+        guard let item = sender as? NSMenuItem,
+              let quality = item.representedObject as? QuantumScene.RenderQuality else { return }
+        currentQuality = quality
+        UserDefaults.standard.set(quality.rawValue, forKey: "RenderQuality")
+        for window in windows {
+            (window.contentView as? QuantumCanvas)?.renderQuality = quality
         }
         rebuildMenu()
     }

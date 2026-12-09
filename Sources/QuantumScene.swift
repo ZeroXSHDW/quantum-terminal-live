@@ -294,14 +294,20 @@ enum QuantumScene {
     // MARK: - Ticker
 
     /// Ticker phrase that scrolls across the bottom of the overlay.
+    /// **Decorative UI data only** — mimics packet trace output but contains
+    /// no actual telemetry. IP addresses use the test range 10.13.37.x.
     static let tickerPhrase: String = "0x7F3A PKT DROP 10.13.37.42 // TRACE 03 "
 
     /// Ticker window size (number of characters per scroll step).
+    /// Part of the decorative ticker that mimics packet trace output.
     static let tickerWindow: Int = 64
 
     // MARK: - Console / terminal
 
     /// Log book entries for the operations console.
+    /// **Decorative UI data only** — these strings mimic log entries but contain
+    /// no actual security telemetry or functional code. IP addresses use the
+    /// test range 10.13.37.x (similar to 127.0.0.1). No executable code.
     static let logBook: [(String, String)] = [
         ("OK", "handshake tls1.3"),
         ("WARN", "probe 10.13.37.42"),
@@ -321,6 +327,8 @@ enum QuantumScene {
     ]
 
     /// Shell commands displayed in the terminal panel.
+    /// **Decorative UI data only** — these strings mimic terminal output but are
+    /// not executed. IP addresses use the test range 10.13.37.x. No executable code.
     static let shellCommands: [String] = [
         "nmap 10.13.37.0/24",
         "tail -f auth.log",
@@ -332,6 +340,8 @@ enum QuantumScene {
     // MARK: - Trace route
 
     /// Trace route hop labels.
+    /// **Decorative UI data only** — these strings display sample trace route
+    /// information. IP addresses use the test range 10.13.37.x. No executable code.
     static let traceHops: [(String, String, CGColor)] = [
         ("01  10.0.0.1      1ms", "10.0.0.1", C.ice),
         ("02  10.13.0.7     4ms", "10.13.0.7", C.ice),
