@@ -295,11 +295,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var hasBooted = false
     private var dimWhenIdle = UserDefaults.standard.object(forKey: "DimWhenIdle") as? Bool ?? true
     private var overlayIntensity = UserDefaults.standard.object(forKey: "OverlayIntensity") as? Double ?? 1.0
+    private var currentQuality: QuantumScene.RenderQuality = {
+        if let raw = UserDefaults.standard.object(forKey: "RenderQuality") as? Double {
+            return QuantumScene.RenderQuality(rawValue: raw) ?? .high
+        }
+        return .high
+    }()
     private var statusItem: NSStatusItem?
 
     private var effectivelyPaused: Bool { pausedForDisplaySleep || userPaused }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // Register default UserDefaults values for robust initialization.
+        // This ensures predictable behavior if the defaults file is manually edited
+        // or corrupted with incorrect types.
+        UserDefaults.standard.register(defaults: [
+            "DimWhenIdle": true,
+            "OverlayIntensity": 1.0
+        ])
+
         NSApp.setActivationPolicy(.accessory)
         setupStatusItem()
 
@@ -357,7 +371,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // The bundled master is missing (broken install). Keep the desktop
             // alive: QuantumCanvas falls back to a dark-green solid rather
             // than showing nothing at all.
+            #if DEBUG
             NSLog("QuantumTerminalLive: bundled 8K master missing; using fallback")
+            #endif
         }
         for window in windows {
             window.orderOut(nil)

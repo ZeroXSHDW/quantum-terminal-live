@@ -1889,6 +1889,84 @@ testZoneLabel()
 testRenderDetailLow()
 testRenderWallClock()
 
+// MARK: - Threat badge synchronization with alert envelope
+
+func testThreatBadgeSynchronization() {
+    section("threat badge synchronization with alert envelope")
+
+    // At t=2.0, alert envelope should be 1.0 (midpoint of active window)
+    let t = 2.0
+    let alertEnv = QuantumScene.alertEnvelope(at: t)
+    check(abs(alertEnv - 1.0) < 1e-9, "alert envelope at t=2.0 should be 1.0")
+
+    // At t=1.7, alert envelope should be 0 (window start - fade in)
+    let tStart = 1.7
+    let alertEnvStart = QuantumScene.alertEnvelope(at: tStart)
+    check(alertEnvStart == 0.0, "alert envelope at t=1.7 (window start) should be 0.0")
+
+    // At t=3.2, alert envelope should be 0 (window end - fade out)
+    let tEnd = 3.2
+    let alertEnvEnd = QuantumScene.alertEnvelope(at: tEnd)
+    check(alertEnvEnd == 0.0, "alert envelope at t=3.2 (window end) should be 0.0")
+
+    // Verify alert envelope is 0 before and after the window
+    check(QuantumScene.alertEnvelope(at: 1.69) == 0.0, "alert off before start window")
+    check(QuantumScene.alertEnvelope(at: 3.21) == 0.0, "alert off after end window")
+
+    print("  PASSED")
+}
+
+// MARK: - Main test runner
+
+print("=== QuantumScene Unit Tests ===\n")
+
+testRandDeterminism()
+testChronoDeterminism()
+testChronoWallClock()
+testChronoEdgeCases()
+testChronoLargeTimes()
+testChronoNanosecondPrecision()
+testChronoNegativeTimes()
+testChronoNormalization()
+testNormalizedTimeWrapping()
+testWrapDriftPeriodicity()
+testWrapDriftZeroSpeed()
+testSwayDriftSeamContinuity()
+testSwayDriftZeroSpeed()
+testNormalizedTimeExactBoundaries()
+testOverlayScaleLogic()
+testOverlayScaleEdgeCases()
+testTextWidthLogic()
+testRenderSmoke()
+testRenderWithBaseImage()
+testRenderAtAlertTime()
+testNegativeTimes()
+testOverlayPhasesDeterministic()
+testRenderAtVariousTimes()
+testAlertCycle()
+testAlertVsIdle()
+testAlertWindowPeriodicity()
+testAlertEnvelopeBoundaries()
+testTimeNormalization()
+testEnergyRings()
+testCorePulseRings()
+testAlertBoundaryTimes()
+testThreatBadge()
+testThreatBadgeSynchronization()
+testWallTracers()
+testLensFlare()
+testBaseCamera()
+testBaseCameraExactBoundaries()
+testDashPhaseSeam()
+testDashPhaseMonotonicity()
+testDashPhaseEdgeCases()
+testDashPhaseNegativePeriod()
+testChronoEquality()
+testRenderEdgeSizes()
+testZoneLabel()
+testRenderDetailLow()
+testRenderWallClock()
+
 print("\n=== \(checks - failures)/\(checks) checks passed ===")
 
 if failures > 0 {
