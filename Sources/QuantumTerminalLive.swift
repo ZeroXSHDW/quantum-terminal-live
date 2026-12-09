@@ -311,18 +311,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // or corrupted with incorrect types.
         UserDefaults.standard.register(defaults: [
             "DimWhenIdle": true,
-            "OverlayIntensity": 1.0
+            "OverlayIntensity": 1.0,
+            "RenderQuality": QuantumScene.RenderQuality.high.rawValue
         ])
 
         NSApp.setActivationPolicy(.accessory)
         setupStatusItem()
-
-        // Register default UserDefaults values for robust initialization.
-        // This ensures predictable behavior if the defaults file is manually edited
-        // or corrupted with incorrect types.
-        UserDefaults.standard.register(defaults: [
-            "RenderQuality": QuantumScene.RenderQuality.high.rawValue
-        ])
 
         // App Nap must not throttle a wallpaper that is supposed to stay live.
         activityToken = ProcessInfo.processInfo.beginActivity(
