@@ -2163,7 +2163,7 @@ enum QuantumScene {
             }
 
             let plotY = capY - micro * 9.0
-            drawLabel(ctx, "FIREWALL ACTIVE // AES-256-GCM",
+            drawLabel(ctx, "FIREWALL ACTIVE // Visual Theme",
                       at: CGPoint(x: x, y: plotY - micro * 2.30), size: micro * 0.9,
                       color: C.ice.withAlpha(0.26), rightAligned: true, kern: micro * 0.16)
             drawLabel(ctx, "VAULT SEAL \(sealPct)%",
