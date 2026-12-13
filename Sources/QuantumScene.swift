@@ -195,8 +195,10 @@ enum QuantumScene {
     /// Core hot spot radius factor.
     static let lensFlareCoreRadiusFactor: CGFloat = 0.08
     /// Violet glow coefficient (controls how much the violet fades relative to strength).
+    /// Fades faster than matrix intensity (0.018 vs 0.045 coefficients).
     static let lensFlareVioletCoeff: CGFloat = 0.018
     /// Matrix intensity coefficient (controls how much the matrix fades relative to strength).
+    /// Fades slower than violet glow (0.045 vs 0.018 coefficients).
     static let lensFlareMatrixCoeff: CGFloat = 0.045
 
     // MARK: - Core
@@ -285,10 +287,14 @@ enum QuantumScene {
 
     // MARK: - Code rain glyph sets
 
-    /// Standard ASCII glyphs for code rain (16 characters).
+    /// Standard ASCII glyphs for code rain (16 characters: 0-9, A-F).
+    /// Used for the main code rain columns in the center of the overlay.
     static let codeRainGlyphs: [Character] = Array("0123456789ABCDEF")
 
     /// Full-width Unicode glyphs for the side curtain code rain effect.
+    /// These wider characters (全角) create a visual distinction between the
+    /// near curtain (full-width) and the center columns (ASCII), enhancing the
+    /// depth illusion of the terminal overlay.
     static let codeRainMatrixGlyphs: [Character] = Array("0123456789ABCDEFｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄ+*#$%&")
 
     // MARK: - Ticker
@@ -1056,7 +1062,8 @@ enum QuantumScene {
 
     /// A brief full-frame CRT glitch: tear bands plus a chromatic-aberration
     /// (RGB split) smear, for 0.12 s every 15 s (an integer divisor of the
-    /// loop, so it stays seamless).
+    /// loop, so it stays seamless). Glitch runs twice per loop (15s period × 2
+    /// = 30s loop), seamless because 15 divides 30 evenly.
     private static func drawGlitch(_ ctx: CGContext, size: CGSize, time: Double) {
         let w = size.width, h = size.height
         let s = min(w, h)
