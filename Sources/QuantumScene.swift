@@ -2302,8 +2302,6 @@ enum QuantumScene {
 
     // MARK: - Bottom ticker
 
-    private static let tickerPhrase = "0x7F3A PKT DROP 10.13.37.42 // TRACE 03 "
-
     private static func drawTicker(_ ctx: CGContext, size: CGSize, time: Double,
                                    phase: OverlayPhase) {
         let w = size.width, h = size.height
@@ -2341,32 +2339,6 @@ enum QuantumScene {
     }
 
     // MARK: - Operations console
-
-    private static let logBook: [(String, String)] = [
-        ("OK", "handshake tls1.3"),
-        ("WARN", "probe 10.13.37.42"),
-        ("BLOCK", "drop rule 0x7F3A"),
-        ("OK", "vault seal ok"),
-        ("INFO", "keyring rotated"),
-        ("WARN", "entropy pool 87%"),
-        ("BLOCK", "ssh root blocked"),
-        ("OK", "integrity 99.98%"),
-        ("INFO", "trace hop 04/07"),
-        ("OK", "honeypot armed"),
-        ("WARN", "port scan 22/443"),
-        ("BLOCK", "geo-fence reject"),
-        ("OK", "mfa challenge ok"),
-        ("INFO", "ledger 0x9F2E"),
-        ("WARN", "cert expires 14d")
-    ]
-
-    private static let shellCommands = [
-        "nmap 10.13.37.0/24",
-        "tail -f auth.log",
-        "trace 10.13.37.42",
-        "ssh ops@vault",
-        "vaultctl seal --now"
-    ]
 
     private static func logColor(_ tag: String) -> CGColor {
         switch tag {
